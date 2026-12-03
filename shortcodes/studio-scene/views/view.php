@@ -80,7 +80,10 @@ if ( $upw_post && user_can( (int) $upw_post->post_author, 'unfiltered_html' ) ) 
 }
 
 // JSON_HEX_TAG turns < and > into < / >, so nothing in the scene can close the script element.
-$json = wp_json_encode( $scene, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE );
+if ( function_exists( 'upw_studio_scene_shape' ) && isset( $GLOBALS['upw_studio_scene_last_object'] ) ) {
+	$scene_out = upw_studio_scene_shape( $scene, $GLOBALS['upw_studio_scene_last_object'] );
+}
+$json = wp_json_encode( isset( $scene_out ) ? $scene_out : $scene, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE );
 if ( ! $json ) {
 	return;
 }

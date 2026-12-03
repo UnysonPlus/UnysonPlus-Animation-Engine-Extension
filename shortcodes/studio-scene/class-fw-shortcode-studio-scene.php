@@ -49,7 +49,38 @@ function upw_studio_scene_parse( $raw ) {
 	if ( ! is_array( $scene ) || ( $scene['format'] ?? '' ) !== 'unysonplus-scene' || ! isset( $scene['layers'] ) || ! is_array( $scene['layers'] ) ) {
 		return null;
 	}
+	// Kept so the view can give back the scene's own shape: decoded as arrays, an empty object `{}`
+	// (e.g. a layer's `params`) would encode back as `[]`, and the player refuses the whole scene.
+	$GLOBALS['upw_studio_scene_last_object'] = json_decode( $raw );
 	return $scene;
+}
+
+/**
+ * Gives a decoded scene array back the object / list shape of the original JSON, so encoding it again
+ * keeps `{}` as `{}` (PHP's arrays cannot tell an empty object from an empty list). Keys the view added
+ * (no original) encode as usual.
+ *
+ * @param mixed $value The (possibly changed) array value.
+ * @param mixed $orig  The same place in json_decode( $raw ) without assoc, or null.
+ * @return mixed
+ */
+function upw_studio_scene_shape( $value, $orig ) {
+	if ( ! is_array( $value ) ) {
+		return $value;
+	}
+	if ( $orig instanceof stdClass ) {
+		$out = new stdClass();
+		foreach ( $value as $k => $v ) {
+			$out->{$k} = upw_studio_scene_shape( $v, property_exists( $orig, (string) $k ) ? $orig->{$k} : null );
+		}
+		return $out;
+	}
+	if ( is_array( $orig ) ) {
+		foreach ( $value as $k => $v ) {
+			$value[ $k ] = upw_studio_scene_shape( $v, array_key_exists( $k, $orig ) ? $orig[ $k ] : null );
+		}
+	}
+	return $value;
 }
 
 /**

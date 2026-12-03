@@ -390,9 +390,11 @@
 	/* ---- Devices (roadmap I5) — the same breakpoints as the builder's "Hide on": phone < 768 px,
 	 * tablet 768–991 px, desktop ≥ 992 px. An interaction limited to some devices is built only while the
 	 * screen is one of them, and taken down (targets back to their own look) when it stops being one. */
-	var DEVICE_MQ = { d: '(min-width: 992px)', t: '(min-width: 768px) and (max-width: 991.98px)', p: '(max-width: 767.98px)' };
+	// d = desktop 992px and up; with More Screen Sizes (8e) D = desktop 992-1399px and w = wide 1400px and up.
+	var DEVICE_MQ = { d: '(min-width: 992px)', D: '(min-width: 992px) and (max-width: 1399.98px)', w: '(min-width: 1400px)', t: '(min-width: 768px) and (max-width: 991.98px)', p: '(max-width: 767.98px)' };
 	function deviceQueries( dev ) {
-		if ( ! Array.isArray( dev ) || ! dev.length || dev.length >= 3 || ! window.matchMedia ) { return null; }
+		if ( ! Array.isArray( dev ) || ! dev.length || ! window.matchMedia ) { return null; }
+		if ( dev.indexOf( 'd' ) !== -1 && dev.indexOf( 't' ) !== -1 && dev.indexOf( 'p' ) !== -1 ) { return null; } // everywhere
 		return dev.filter( function ( k ) { return DEVICE_MQ[ k ]; } ).map( function ( k ) { return window.matchMedia( DEVICE_MQ[ k ] ); } );
 	}
 	function teardown( g ) {

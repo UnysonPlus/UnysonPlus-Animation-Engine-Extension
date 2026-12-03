@@ -203,10 +203,16 @@ function upw_page_timelines_clean( $list ) {
 		if ( ! empty( $tl['yoyo'] ) ) {
 			$clean['yoyo'] = true;
 		}
-		// Runs on: only stored when not all three.
+		// Runs on: only stored when not everywhere. `desktop` = 992px and up; with More Screen Sizes (8e) also
+		// `desktop-only` (992-1399px) and `wide` (1400px and up). Without the switch those two read as `desktop`.
 		if ( isset( $tl['runsOn'] ) && is_array( $tl['runsOn'] ) ) {
-			$devices = array_values( array_intersect( array( 'desktop', 'tablet', 'phone' ), array_map( 'strval', $tl['runsOn'] ) ) );
-			if ( count( $devices ) < 3 ) {
+			$devices = array_values( array_intersect( array( 'desktop', 'desktop-only', 'wide', 'tablet', 'phone' ), array_map( 'strval', $tl['runsOn'] ) ) );
+			if ( ! ( function_exists( 'fw_breakpoints_more_enabled' ) && fw_breakpoints_more_enabled() ) ) {
+				$had     = count( array_intersect( $devices, array( 'desktop', 'desktop-only', 'wide' ) ) ) > 0;
+				$devices = array_values( array_diff( $devices, array( 'desktop', 'desktop-only', 'wide' ) ) );
+				if ( $had ) { array_unshift( $devices, 'desktop' ); }
+			}
+			if ( array_values( array_intersect( array( 'desktop', 'tablet', 'phone' ), $devices ) ) !== array( 'desktop', 'tablet', 'phone' ) ) {
 				$clean['runsOn'] = $devices;
 			}
 		}

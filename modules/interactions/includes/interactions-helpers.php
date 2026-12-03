@@ -117,18 +117,25 @@ if ( ! function_exists( 'upw_interactions_compile' ) ) :
 			return null;
 		}
 		$cfg = array( 't' => $mode, 's' => $out );
-		// Devices (I5): only listed when not all three.
+		// Devices (I5): only listed when not all of them. Codes: d = Desktop 992px and up (as before 8e), and with More
+		// Screen Sizes on (8e) D = Desktop 992-1399px and w = Wide 1400px and up. A value with no `wide` key (saved
+		// before, or the switch is off) lets Wide follow Desktop, which is what "Desktop" always covered.
 		if ( isset( $o['devices'] ) && is_array( $o['devices'] ) ) {
-			$dev = array();
-			foreach ( array( 'desktop' => 'd', 'tablet' => 't', 'phone' => 'p' ) as $k => $code ) {
-				if ( ! empty( $o['devices'][ $k ] ) && $o['devices'][ $k ] !== 'false' ) {
+			$on   = function ( $k ) use ( $o ) { return ! empty( $o['devices'][ $k ] ) && $o['devices'][ $k ] !== 'false'; };
+			$more = function_exists( 'fw_breakpoints_more_enabled' ) && fw_breakpoints_more_enabled();
+			$desk = $on( 'desktop' );
+			$wide = ( $more && array_key_exists( 'wide', $o['devices'] ) ) ? $on( 'wide' ) : $desk;
+			$dev  = array();
+			if ( $desk && $wide ) { $dev[] = 'd'; } elseif ( $desk ) { $dev[] = 'D'; } elseif ( $wide ) { $dev[] = 'w'; }
+			foreach ( array( 'tablet' => 't', 'phone' => 'p' ) as $k => $code ) {
+				if ( $on( $k ) ) {
 					$dev[] = $code;
 				}
 			}
 			if ( ! $dev ) {
 				return null; // runs on no device
 			}
-			if ( count( $dev ) < 3 ) {
+			if ( $dev !== array( 'd', 't', 'p' ) ) {
 				$cfg['dev'] = $dev;
 			}
 		}

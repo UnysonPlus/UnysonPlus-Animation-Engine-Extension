@@ -186,9 +186,11 @@
 	var reduced = cfg.reducedMotion !== false && !! ( window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 
 	/** Runs on: phone < 768 px, tablet 768–991 px, desktop ≥ 992 px (the Interactions breakpoints). */
-	var DEVICE_MQ = { desktop: '(min-width: 992px)', tablet: '(min-width: 768px) and (max-width: 991.98px)', phone: '(max-width: 767.98px)' };
+	// desktop = 992px and up; with More Screen Sizes (8e) desktop-only = 992-1399px and wide = 1400px and up.
+	var DEVICE_MQ = { desktop: '(min-width: 992px)', 'desktop-only': '(min-width: 992px) and (max-width: 1399.98px)', wide: '(min-width: 1400px)', tablet: '(min-width: 768px) and (max-width: 991.98px)', phone: '(max-width: 767.98px)' };
 	function deviceOk( runsOn ) {
-		if ( ! Array.isArray( runsOn ) || runsOn.length >= 3 || ! window.matchMedia ) { return true; }
+		if ( ! Array.isArray( runsOn ) || ! window.matchMedia ) { return true; }
+		if ( runsOn.indexOf( 'desktop' ) >= 0 && runsOn.indexOf( 'tablet' ) >= 0 && runsOn.indexOf( 'phone' ) >= 0 ) { return true; }
 		return runsOn.some( function ( k ) { return DEVICE_MQ[ k ] && window.matchMedia( DEVICE_MQ[ k ] ).matches; } );
 	}
 

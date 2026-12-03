@@ -364,8 +364,8 @@ if ( 'none' !== $entrance && ! $as_bg ) {
 
 $attr['style'] = ( isset( $attr['style'] ) ? rtrim( $attr['style'], '; ' ) . ';' : '' )
 	. ( $as_bg ? '' : ( $is_pinned
-		? '--tdg-stage-h:' . esc_attr( $height ) . ';height:calc(' . esc_attr( $height ) . ' + ' . esc_attr( $motion_len * 100 ) . 'vh);'
-		: 'height:' . esc_attr( $height ) . ';' ) )
+		? '--tdg-h:' . esc_attr( $height ) . ';--tdg-stage-h:' . esc_attr( $height ) . ';--tdg-len:' . esc_attr( $motion_len * 100 ) . 'vh;height:calc(' . esc_attr( $height ) . ' + ' . esc_attr( $motion_len * 100 ) . 'vh);'
+		: '--tdg-h:' . esc_attr( $height ) . ';height:' . esc_attr( $height ) . ';' ) )
 	. '--tdg-radius:' . $corner . 'px;'
 	. '--tdg-pad:' . $pad . '%;'
 	. '--tdg-ratio:' . esc_attr( $ratio_css ) . ';'

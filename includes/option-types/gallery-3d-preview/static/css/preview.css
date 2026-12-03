@@ -98,3 +98,21 @@
 	color: #00b295;
 	margin-top: 1px;
 }
+
+/* Small screens (phones, short windows): the pinned 300px preview would cover the options under it and
+ * leave no room to reach them, so it scrolls with the panel and gets shorter. */
+@media (max-width: 782px), (max-height: 760px) {
+	.fw-g3d-sticky,
+	.fw-backend-column--sticky:has(.fw-gallery-3d-preview) { position: static; }
+	.fw-g3d-sticky .fw-gallery-3d-preview { box-shadow: none; }
+	.fw-gallery-3d-preview__stage,
+	.fw-backend-column .fw-gallery-3d-preview__stage { height: 200px; }
+}
+
+/* The weight note, moved below the pinned preview (preview.js): inset like an option so it lines up. */
+.fw-gallery-3d-preview__weight.is-unpinned { margin: 0 0 6px; padding: 0 20px; }
+
+/* Wherever the preview stays pinned, it covers what scrolls under it (a solid backdrop), so option
+ * text never shows through it. */
+.fw-g3d-sticky,
+.fw-backend-column--sticky:has(.fw-gallery-3d-preview) { background: #fff; }

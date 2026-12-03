@@ -687,3 +687,17 @@
 .tdg--webgl-fallback .tdg__webgl-list { position: static; transform: none; left: auto; top: auto; width: 100%; align-self: stretch; list-style: none; margin: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); align-content: start; gap: 16px; height: 100%; overflow: auto; box-sizing: border-box; }
 .tdg--webgl-fallback .tdg__webgl-list .tdg__card { position: static; transform: none; width: auto; height: auto; opacity: 1; }
 .tdg--webgl-fallback .tdg__webgl-list .tdg__img { width: 100%; aspect-ratio: var(--tdg-ratio, 4 / 3); object-fit: cover; border-radius: calc(var(--tdg-radius, 12) * 1px); display: block; }
+
+/* Phones: the stage keeps its desktop Stage Height while the cards shrink with the screen width, which left
+ * big empty bands above and below the gallery. Below 768px the stage is capped near the screen width
+ * (never under 280px, never over the set height). Section-Background galleries keep their own height. */
+@media (max-width: 767px) {
+	.tdg[style*="--tdg-h"]:not(.tdg--pinned) { height: min(var(--tdg-h), max(280px, 100vw)) !important; }
+	.tdg--pinned[style*="--tdg-h"] {
+		height: calc(min(var(--tdg-h), max(280px, 100vw)) + var(--tdg-len, 0px)) !important;
+	}
+	.tdg--pinned[style*="--tdg-h"] .tdg__stage {
+		height: min(var(--tdg-h), max(280px, 100vw)) !important;
+		top: max(0px, calc((100vh - min(var(--tdg-h), max(280px, 100vw))) / 2)) !important;
+	}
+}

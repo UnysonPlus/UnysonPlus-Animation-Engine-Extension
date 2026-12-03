@@ -936,6 +936,10 @@
 			// default) so the option's bottom-border separator doesn't ride along as a line under the
 			// pinned card. Classes are added here, not in PHP, since only the JS knows the wrapper.
 			$preview.closest('.fw-backend-option').addClass('fw-g3d-sticky fw-bottom-border-hidden');
+			// The weight note scrolls away with the options: moved out of the pinned wrapper so it never
+			// floats over the controls below it.
+			var $opt = $preview.closest('.fw-backend-option'), $note = $opt.find('.fw-gallery-3d-preview__weight').first();
+			if ($note.length && $opt.length) { $note.addClass('is-unpinned').insertAfter($opt); }
 			var id = $preview.data('g3dId');
 			render($preview);
 

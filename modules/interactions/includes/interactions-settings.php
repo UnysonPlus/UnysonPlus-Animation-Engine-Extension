@@ -211,6 +211,17 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 		),
 		'inline'  => true,
 	);
+	// More Screen Sizes (8e): Wide (1400px and up) becomes its own choice and Desktop means 992-1399px. A value saved
+	// before has no `wide` key, and then Wide follows Desktop (which used to mean 992px and up).
+	if ( function_exists( 'fw_breakpoints_more_enabled' ) && fw_breakpoints_more_enabled() ) {
+		$devices['value']   = array( 'wide' => true, 'desktop' => true, 'tablet' => true, 'phone' => true );
+		$devices['choices'] = array(
+			'wide'    => __( 'Wide (1400px+)', 'fw' ),
+			'desktop' => __( 'Desktop (992-1399px)', 'fw' ),
+			'tablet'  => __( 'Tablet', 'fw' ),
+			'phone'   => __( 'Phone', 'fw' ),
+		);
+	}
 	$amount_t = array(
 		'type'       => 'slider',
 		'label'      => __( 'Amount on tablet (%)', 'fw' ),
