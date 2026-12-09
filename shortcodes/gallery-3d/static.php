@@ -83,7 +83,14 @@ if ( ! function_exists( '_fw_gallery_3d_enqueue_instance' ) ) :
 		if ( ! $sc ) { return; }
 		$gv = $sc->manifest->get_version();
 		wp_enqueue_style( 'fw-shortcode-gallery', $sc->get_declared_URI( '/shortcodes/gallery/static/css/styles.css' ), array( 'fw-ext-builder-frontend-grid' ), $gv );
-		wp_enqueue_script( 'fw-shortcode-gallery', $sc->get_declared_URI( '/shortcodes/gallery/static/js/lightbox.js' ), array(), $gv, true );
+		// The overlay's CSS lives in its own lightbox.css (handle fw-lightbox), not in the gallery's
+		// styles.css: without it the lightbox opens unstyled at the foot of the page.
+		if ( function_exists( 'sc_enqueue_lightbox' ) ) {
+			sc_enqueue_lightbox();
+		} else {
+			wp_enqueue_style( 'fw-lightbox', $sc->get_declared_URI( '/shortcodes/gallery/static/css/lightbox.css' ), array(), $gv );
+			wp_enqueue_script( 'fw-lightbox', $sc->get_declared_URI( '/shortcodes/gallery/static/js/lightbox.js' ), array(), $gv, true );
+		}
 	}
 	add_action( 'fw_ext_shortcodes_enqueue_static:gallery_3d', '_fw_gallery_3d_enqueue_instance' );
 endif;

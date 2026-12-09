@@ -12,3 +12,7 @@
 		filter: none !important;
 	}
 }
+
+/* Tilted / fanned stack styles rotate cards past the screen edge; clip the stack sideways only
+   (overflow-x: clip keeps position: sticky working, unlike overflow: hidden). */
+.upw-sticky-stack { overflow-x: clip; }

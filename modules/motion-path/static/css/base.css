@@ -13,3 +13,7 @@
 	/* Reduced motion: the runtime leaves the element at its layout position; nothing to animate. */
 	.sc-motion-path{ will-change: auto; }
 }
+
+/* An element travelling a path can leave the screen sideways; clip its section so the page itself
+   never gets wider than the screen (sideways only; no scroll container, sticky still works). */
+section:has(.sc-motion-path) { overflow-x: clip; }

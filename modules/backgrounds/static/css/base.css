@@ -8,3 +8,8 @@
    data-bg-layers). They sit behind the real content and never capture the pointer. */
 .sc-bg-layer { pointer-events: none; }
 .sc-bg--stack { position: relative; }
+
+/* Some effects scale the layer itself (aurora drifts at ~1.12x), which pushes it past the section's
+   sides; without a clip there the whole page scrolls sideways on a phone. Clip the host sideways only
+   (overflow-x: clip makes no scroll container, so sticky content inside keeps working). */
+:has(> .upw-bg-layer) { overflow-x: clip; }

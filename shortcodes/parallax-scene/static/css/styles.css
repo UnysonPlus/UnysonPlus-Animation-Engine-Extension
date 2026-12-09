@@ -57,3 +57,11 @@
 	.fw-parallax-scene.ps--sticky > .fw-ps-viewport { position: static; }
 	.fw-parallax-scene.ps--sticky .fw-ps-enter { filter: none !important; }
 }
+
+/* Phones: the layers are sized by the scene's WIDTH, but its height is set in screen heights (60vh, a
+   100vh pin), so a wide diorama shrank to a strip at the bottom of a tall empty box. Below 768px the
+   scene is never taller than ~64% of its width; a pinned scene's held frame is centred on the screen. */
+@media (max-width: 767px) {
+	.fw-parallax-scene:not(.ps--sticky):not(.ps--fixed_bottom) { max-height: 64vw; }
+	.fw-parallax-scene.ps--sticky > .fw-ps-viewport { max-height: 64vw; top: calc((100vh - 64vw) / 2); }
+}

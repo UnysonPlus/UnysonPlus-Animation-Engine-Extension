@@ -96,6 +96,10 @@
 		if ( IN_EDITOR ) { return 0.4; }
 		var r = el.getBoundingClientRect();
 		var vh = window.innerHeight || 1;
+		if ( el.__tdgPinCol ) {                       // phones: the whole column is pinned (see pinColumnOnPhones)
+			var pc = el.__tdgPinCol, pr = pc.parentNode.getBoundingClientRect(), ch = pc.offsetHeight || 1;
+			return clamp( ( pinColTop( ch ) - pr.top ) / Math.max( 1, pr.height - ch ), 0, 1 );
+		}
 		if ( el.classList.contains( 'tdg--pinned' ) ) {
 			var sh = ( stage && stage.offsetHeight ) || 1;
 			var stick = Math.max( 0, ( vh - sh ) / 2 );
@@ -126,7 +130,7 @@
 		if ( reduce ) { for ( i = 0; i < n; i++ ) { layers[ i ].style.opacity = ''; } return; }
 
 		// Pinned scroll-scrub → choreography mode (enter + exit tied to the pin, never tears down).
-		var scrub  = el.getAttribute( 'data-tdg-drive' ) === 'scroll' && el.classList.contains( 'tdg--pinned' );
+		var scrub  = el.getAttribute( 'data-tdg-drive' ) === 'scroll' && ( el.classList.contains( 'tdg--pinned' ) || !! el.__tdgPinCol );
 		var stage  = scrub ? el.querySelector( '.tdg__stage' ) : null;
 		var ENTER  = 0.16, EXIT = 0.84;   // first/last 16% of the pin = the in / out sequences
 
@@ -5756,6 +5760,70 @@
 		}
 	}
 
+	// Phones: a pinned gallery is only ~200px tall, so pinning the stage alone leaves a screen of white
+	// around it. Below 768px the gallery's whole COLUMN (its heading, text and the gallery) is pinned
+	// instead, held centred while a spacer of the same scroll length passes, so the choreography plays
+	// with its context on screen. Desktop keeps the stage pin.
+	function pinColTop( ch ) {
+		var vh = window.innerHeight || 1;
+		return ch <= vh ? ( vh - ch ) / 2 : vh - ch - 16;
+	}
+	function pinColumnOnPhones( el ) {
+		var col = el.parentNode;
+		while ( col && col !== document.body && ! /(^|\s)fw-col-/.test( col.className || '' ) ) { col = col.parentNode; }
+		if ( ! col || col === document.body || ! col.parentNode || col.querySelectorAll( '.tdg--pinned' ).length !== 1 ) { return; }
+		var len = parseFloat( getComputedStyle( el ).getPropertyValue( '--tdg-len' ) ) || 300;   // vh
+		var row = col.parentNode, spacer = document.createElement( 'div' );
+		spacer.className = 'tdg-pin-spacer';
+		spacer.setAttribute( 'aria-hidden', 'true' );
+		spacer.style.cssText = 'flex:0 0 100%;width:100%;height:' + ( len / 2 ) + 'vh;';
+		row.style.flexWrap = 'wrap';
+		col.parentNode.insertBefore( spacer, col.nextSibling );
+		el.classList.remove( 'tdg--pinned' );
+		el.__tdgPinCol = col;
+		function place() { col.style.position = 'sticky'; col.style.top = pinColTop( col.offsetHeight ) + 'px'; col.style.zIndex = '1'; }
+		place();
+		window.addEventListener( 'resize', place );
+	}
+
+	// Phones: every design keeps its box near the screen width (CSS --tdg-ph), but most designs are much
+	// flatter than that, which left wide white bands above and below. After the layout settles, measure
+	// where the cards actually are (a union over a few frames, since they move) and shrink the box to
+	// them plus a margin. Only ever shrinks, and never under 160px; WebGL designs (a canvas) are skipped.
+	function fitOnPhones( el ) {
+		if ( el.querySelector( 'canvas' ) || el.classList.contains( 'tdg--bg' ) ) { return; }
+		var stage = el.querySelector( '.tdg__stage' ) || el, top = Infinity, bot = -Infinity, n = 0, minSpan = Infinity, maxSpan = 0;
+		function sample() {
+			var s = stage.getBoundingClientRect(), cards = el.querySelectorAll( '.tdg__card' ), t1 = Infinity, b1 = -Infinity;
+			for ( var k = 0; k < cards.length; k++ ) {
+				var r = cards[ k ].getBoundingClientRect();
+				if ( r.width < 2 || r.height < 2 ) { continue; }
+				t1 = Math.min( t1, r.top - s.top ); b1 = Math.max( b1, r.bottom - s.top );
+			}
+			if ( isFinite( t1 ) ) {
+				top = Math.min( top, t1 ); bot = Math.max( bot, b1 );
+				minSpan = Math.min( minSpan, b1 - t1 ); maxSpan = Math.max( maxSpan, b1 - t1 );
+			}
+			if ( ++n < 12 ) { return setTimeout( sample, 250 ); }   // ~3 s: catches breathing / advancing designs
+			var H = s.height;
+			if ( ! isFinite( top ) || top < 0 || bot > H ) { return; }   // already full / overflowing: leave it
+			var vary = maxSpan > 0 ? ( maxSpan - minSpan ) / maxSpan : 0;
+			if ( vary > 0.35 ) { return; }                                // grows / breathes a lot: its full size is unknown
+			// Moving designs (swinging, advancing) keep a wider margin on top of the extent seen.
+			var spare = Math.min( top, H - bot ), MARGIN = 28 + ( vary > 0.05 ? Math.round( maxSpan * 0.15 ) : 0 );
+			if ( spare <= MARGIN + 8 ) { return; }
+			var nh = Math.max( 160, Math.round( H - 2 * ( spare - MARGIN ) ) );
+			if ( nh < H ) {
+				el.style.setProperty( '--tdg-ph', nh + 'px' );
+				el.classList.add( 'tdg--fit' );   // may now draw past the box vertically (CSS), never sideways
+				// Let the design (and a pinned column's centring) re-measure the new box.
+				clearTimeout( fitOnPhones.t );
+				fitOnPhones.t = setTimeout( function () { window.dispatchEvent( new Event( 'resize' ) ); }, 50 );
+			}
+		}
+		setTimeout( sample, 1800 );   // after the load entrance (zoom / fade-in) has settled
+	}
+
 	function scan() {
 		var i, els;
 		// Live Editor: un-pin every gallery so a "Pin while scrubbing" stage doesn't stick over the viewport
@@ -5763,6 +5831,14 @@
 		if ( IN_EDITOR ) {
 			var pinned = document.querySelectorAll( '.tdg--pinned' );
 			for ( i = 0; i < pinned.length; i++ ) { pinned[ i ].classList.remove( 'tdg--pinned' ); }
+		}
+		if ( ! IN_EDITOR && window.matchMedia && window.matchMedia( '(max-width: 767px)' ).matches ) {
+			els = document.querySelectorAll( '.tdg--pinned[data-tdg-drive="scroll"]' );
+			for ( i = 0; i < els.length; i++ ) { pinColumnOnPhones( els[ i ] ); }
+		}
+		if ( ! IN_EDITOR && window.matchMedia && window.matchMedia( '(max-width: 767px)' ).matches ) {
+			els = document.querySelectorAll( '.tdg' );
+			for ( i = 0; i < els.length; i++ ) { fitOnPhones( els[ i ] ); }
 		}
 		els = document.querySelectorAll( '.tdg--carousel-ring' );
 		for ( i = 0; i < els.length; i++ ) { initRing( els[ i ] ); }

@@ -692,12 +692,23 @@
  * big empty bands above and below the gallery. Below 768px the stage is capped near the screen width
  * (never under 280px, never over the set height). Section-Background galleries keep their own height. */
 @media (max-width: 767px) {
-	.tdg[style*="--tdg-h"]:not(.tdg--pinned) { height: min(var(--tdg-h), max(280px, 100vw)) !important; }
+	.tdg { --tdg-ph: min(var(--tdg-h), max(280px, 100vw)); }
+	/* A carousel ring is a flat band of cards: its height is a fraction of its width, so a square box
+	   leaves ~140px of white above and below. Cap it near the band's real height instead. */
+	.tdg--carousel-ring { --tdg-ph: min(var(--tdg-h), max(170px, 52vw)); }
+	.tdg--carousel-ring, .tdg--carousel-ring .tdg__stage { overflow: visible !important; }
+	.tdg[style*="--tdg-h"]:not(.tdg--pinned) { height: var(--tdg-ph) !important; }
+	/* A box fitted to its cards (gallery-3d.js fitOnPhones) lets a card that grows, breathes or peeks
+	   out draw into the margin above / below instead of being cut; the sides stay clipped. */
+	.tdg--fit, .tdg--fit .tdg__stage { overflow-x: clip !important; overflow-y: visible !important; }
+	/* Pinned scroll-scrub: the set Scroll Length (e.g. 300vh) is three phone screens of the same pinned
+	   ring; on a phone half the distance gives the same choreography without the long empty hold. */
 	.tdg--pinned[style*="--tdg-h"] {
-		height: calc(min(var(--tdg-h), max(280px, 100vw)) + var(--tdg-len, 0px)) !important;
+		height: calc(var(--tdg-ph) + var(--tdg-len, 0px) / 2) !important;
 	}
 	.tdg--pinned[style*="--tdg-h"] .tdg__stage {
-		height: min(var(--tdg-h), max(280px, 100vw)) !important;
-		top: max(0px, calc((100vh - min(var(--tdg-h), max(280px, 100vw))) / 2)) !important;
+		height: var(--tdg-ph) !important;
+		top: max(0px, calc((100vh - var(--tdg-ph)) / 2)) !important;
 	}
 }
+

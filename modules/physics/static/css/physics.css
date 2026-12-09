@@ -18,3 +18,7 @@
 }
 
 /* Reduced motion: the runtime skips physics entirely, so nothing to animate here. */
+
+/* Tilting / swinging / thrown elements can lean past the screen edge; clip their section sideways so
+   the page never gets wider than a phone (overflow-x: clip makes no scroll container). */
+section:has([data-phys]) { overflow-x: clip; }
