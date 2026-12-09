@@ -2741,6 +2741,36 @@ $options = array(
 					),
 				),
 			),
+			'group_handoff' => array(
+				'type'    => 'group',
+				'options' => array(
+					'handoff' => array(
+						'label'   => __( 'Hand off to the next gallery', 'fw' ),
+						'type'    => 'select',
+						'value'   => 'none',
+						'desc'    => __( 'Turn this on for two or more Motion Galleries placed one after another (same column or separate sections). They share one stage, and the images of each gallery move from their places in its design into their places in the design of the next gallery. The same pictures fly to their own new spots; give every gallery the same images for the best effect.', 'fw' ),
+						'choices' => array(
+							'none'  => __( 'Off', 'fw' ),
+							'scroll' => __( 'On scroll (pinned)', 'fw' ),
+							'timer' => __( 'Every few seconds', 'fw' ),
+						),
+					),
+					'handoff_every' => array(
+						'type'       => 'slider',
+						'label'      => __( 'Change design every (s)', 'fw' ),
+						'desc'       => __( 'Every few seconds only. Pauses while the gallery is off screen or under the mouse.', 'fw' ),
+						'value'      => 4,
+						'properties' => array( 'min' => 2, 'max' => 15, 'step' => 0.5 ),
+					),
+					'handoff_dur' => array(
+						'type'       => 'slider',
+						'label'      => __( 'Handoff duration (s)', 'fw' ),
+						'desc'       => __( 'Every few seconds only: how long the images take to reach the next design. On scroll, the scroll sets the pace.', 'fw' ),
+						'value'      => 1.8,
+						'properties' => array( 'min' => 0.4, 'max' => 3, 'step' => 0.1 ),
+					),
+				),
+			),
 			'group_card_style' => array(
 				'type'    => 'group',
 				'options' => array(

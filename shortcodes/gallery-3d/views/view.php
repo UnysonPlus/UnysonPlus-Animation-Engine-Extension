@@ -329,6 +329,20 @@ if ( 'scroll_choreography' === $design && ! $as_bg ) {
 	$motion_len    = max( 1, min( 6, (float) $dp( 'scroll_length', 3 ) ) );
 	$motion_rounds = 1;
 }
+/* Handoff (on scroll): the galleries share one pinned, scrubbed stage — force Scroll-scrub + Pin + Chain;
+ * the chain runtime then moves each gallery's images into the next design instead of flying them out. */
+$handoff = (string) $sc_get( 'handoff', 'none' );
+if ( ! in_array( $handoff, array( 'scroll', 'timer' ), true ) || $as_bg ) { $handoff = ''; }
+if ( 'scroll' === $handoff ) {
+	$motion_mode  = 'scroll';
+	$motion_pin   = true;
+	$motion_chain = true;
+}
+if ( '' !== $handoff ) {
+	$attr['data-tdg-handoff']       = $handoff;
+	$attr['data-tdg-handoff-every'] = esc_attr( (string) max( 2, min( 15, (float) $sc_get( 'handoff_every', 4 ) ) ) );
+	$attr['data-tdg-handoff-dur']   = esc_attr( (string) max( 0.4, min( 3, (float) $sc_get( 'handoff_dur', 1.8 ) ) ) );
+}
 $is_pinned = ( $motion_mode === 'scroll' && $motion_pin && ! $as_bg );
 if ( $is_pinned ) { $attr['class'] = trim( $attr['class'] . ' tdg--pinned' ); }
 

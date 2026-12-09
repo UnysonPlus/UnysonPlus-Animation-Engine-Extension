@@ -121,6 +121,27 @@ add_filter( 'upw_anim_engine_module_tabs', function ( $tabs ) {
 						'desc'  => __( 'Shown above the animation (and centred for the Logo pulse style).', 'fw' ),
 						'value' => array(),
 					),
+					'preloader_handoff' => array(
+						'label'        => __( 'Fly the logo into the header', 'fw' ),
+						'desc'         => __( 'When loading ends, the loading screen logo flies to the header logo and lands exactly on it while the screen fades. Uses the logo above (or the header logo when none is set). Turned off for visitors who ask for reduced motion.', 'fw' ),
+						'type'         => 'switch',
+						'value'        => 'no',
+						'left-choice'  => array( 'value' => 'no',  'label' => __( 'No', 'fw' ) ),
+						'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+					),
+					'preloader_handoff_dur' => array(
+						'type'       => 'slider',
+						'label'      => __( 'Logo flight (s)', 'fw' ),
+						'desc'       => __( 'How long the logo takes to reach the header.', 'fw' ),
+						'value'      => 0.9,
+						'properties' => array( 'min' => 0.3, 'max' => 2, 'step' => 0.05 ),
+					),
+					'preloader_handoff_target' => array(
+						'type'  => 'text',
+						'label' => __( 'Header logo selector (optional)', 'fw' ),
+						'desc'  => __( 'Leave empty to find the header logo by itself. Set a CSS selector (e.g. <code>.my-header .brand img</code>) when a custom header uses its own markup.', 'fw' ),
+						'value' => '',
+					),
 					'preloader_min' => array(
 						'type'       => 'slider',
 						'label'      => __( 'Minimum display (s)', 'fw' ),

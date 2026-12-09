@@ -34,6 +34,9 @@ add_action( 'wp_enqueue_scripts', function () {
 		'style'      => $s['style'],
 		'minDisplay' => max( 0, $s['min'] ),
 		'fadeOut'    => max( 0.1, $s['fade'] ),
+		'handoff'    => ( $s['handoff'] && 'custom' !== $s['style'] ),
+		'handoffDur' => min( 2, max( 0.3, $s['handoff_dur'] ) ),
+		'handoffTo'  => $s['handoff_target'],
 	);
 	wp_add_inline_script( 'upw-preloader', 'window.upwPreloaderCfg=' . wp_json_encode( $cfg ) . ';', 'before' );
 

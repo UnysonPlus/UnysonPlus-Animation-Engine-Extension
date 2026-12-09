@@ -5649,6 +5649,33 @@
 		function poseIt( it, p ) { if ( it.pose ) { it.pose.poseAt( p ); } else { it.g.__tdgChainProgress = p; } }
 		box.style.position = 'relative';
 		box.style.height = stageH;
+		// Handoff (morph): turns play back to back, and between two turns the images travel from one design
+		// into the next (hoFrame), scrubbed by the scroll like everything else.
+		if ( gals.some( function ( g ) { return g.getAttribute( 'data-tdg-handoff' ) === 'scroll'; } ) ) {
+			var HO = 1, span = 1 + HO, tot = items.length * span - HO; // each turn 1, each handoff HO
+			items.forEach( function ( it, idx ) { it.g.style.opacity = idx === 0 ? '1' : '0'; poseIt( it, 0 ); } );
+			var seekHo = function ( p ) {
+				var t = p * tot, k = Math.min( items.length - 1, Math.floor( t / span ) ), local = t - k * span;
+				items.forEach( function ( it, idx ) {
+					if ( idx < k ) { poseIt( it, 1 ); } else if ( idx > k ) { poseIt( it, 0 ); }
+				} );
+				var it = items[ k ];
+				if ( local <= 1 || k === items.length - 1 ) {
+					poseIt( it, clamp( local, 0, 1 ) );
+					items.forEach( function ( o, idx ) { o.g.style.opacity = idx === k ? '1' : '0'; } );
+					if ( box.__hoLayer ) { box.__hoLayer.style.display = 'none'; }
+				} else {
+					poseIt( it, 1 ); poseIt( items[ k + 1 ], 0 );
+					items.forEach( function ( o, idx ) { if ( idx !== k && idx !== k + 1 ) { o.g.style.opacity = '0'; } } );
+					hoFrame( box, it.g, items[ k + 1 ].g, clamp( ( local - 1 ) / HO, 0, 1 ) );
+				}
+			};
+			window.upwScroll.create( {
+				trigger: box, start: 'top top', end: '+=' + Math.round( tot * 2.4 * 100 ) + '%',
+				pin: true, scrub: true, animation: { progress: seekHo }
+			} );
+			return;
+		}
 		var OVERLAP = 0.3, UNIT = 2.4; // step overlap fraction, and screen-heights of scroll per gallery
 		var total = 0;
 		items.forEach( function ( it, idx ) {
@@ -5670,6 +5697,201 @@
 		window.upwScroll.create( {
 			trigger: box, start: 'top top', end: '+=' + Math.round( total * UNIT * 100 ) + '%',
 			pin: true, scrub: true, animation: { progress: seek }
+		} );
+	}
+
+	/* ---- Handoff (Animation Engine roadmap 12a): one gallery's images move into the NEXT gallery's design.
+	 * Design-agnostic: it reads where each image is drawn on screen in design A and in design B (their
+	 * on-screen boxes, whatever 3D the design applies), pairs them by image (same picture → same flight;
+	 * otherwise by order), and flies a copy of each from one box to the other. Unpaired images fade out /
+	 * in on the spot; a design with no page-element cards (the canvas designs) simply crossfades. Both
+	 * galleries keep running underneath (hidden), so the targets are live, never a snapshot. ---- */
+	function hoEase( t ) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow( -2 * t + 2, 3 ) / 2; }
+	// Projective transform (matrix3d) that maps a w×h box onto any four screen points, so a flat copy can sit
+	// EXACTLY on a card drawn in 3D (tilted, turned, in perspective).
+	function hoAdj( m ) { return [ m[4]*m[8]-m[5]*m[7], m[2]*m[7]-m[1]*m[8], m[1]*m[5]-m[2]*m[4], m[5]*m[6]-m[3]*m[8], m[0]*m[8]-m[2]*m[6], m[2]*m[3]-m[0]*m[5], m[3]*m[7]-m[4]*m[6], m[1]*m[6]-m[0]*m[7], m[0]*m[4]-m[1]*m[3] ]; }
+	function hoMul( a, b ) { var c = []; for ( var i = 0; i < 3; i++ ) { for ( var j = 0; j < 3; j++ ) { var s = 0; for ( var k = 0; k < 3; k++ ) { s += a[ 3 * i + k ] * b[ 3 * k + j ]; } c[ 3 * i + j ] = s; } } return c; }
+	function hoMulV( m, v ) { return [ m[0]*v[0]+m[1]*v[1]+m[2]*v[2], m[3]*v[0]+m[4]*v[1]+m[5]*v[2], m[6]*v[0]+m[7]*v[1]+m[8]*v[2] ]; }
+	function hoBasis( p ) { var m = [ p[0], p[2], p[4], p[1], p[3], p[5], 1, 1, 1 ], v = hoMulV( hoAdj( m ), [ p[6], p[7], 1 ] ); return hoMul( m, [ v[0], 0, 0, 0, v[1], 0, 0, 0, v[2] ] ); }
+	function hoMatrix( w, h, q ) { // q = [tlx,tly, trx,try, blx,bly, brx,bry]
+		var t = hoMul( hoBasis( q ), hoAdj( hoBasis( [ 0, 0, w, 0, 0, h, w, h ] ) ) );
+		for ( var i = 0; i < 9; i++ ) { t[ i ] = t[ i ] / t[ 8 ]; }
+		return 'matrix3d(' + [ t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, t[8] ].join( ',' ) + ')';
+	}
+	// Four zero-size markers at a card's corners: their screen positions ARE the card's drawn corners.
+	function hoProbes( c ) {
+		if ( c.__hoP ) { return c.__hoP; }
+		var ps = [];
+		[ 'left:0;top:0', 'right:0;top:0', 'left:0;bottom:0', 'right:0;bottom:0' ].forEach( function ( pos ) {
+			var d = document.createElement( 'i' );
+			d.className = 'tdg-ho-probe';
+			d.setAttribute( 'aria-hidden', 'true' );
+			d.style.cssText = 'position:absolute;width:0;height:0;padding:0;margin:0;border:0;pointer-events:none;' + pos;
+			c.appendChild( d ); ps.push( d );
+		} );
+		if ( getComputedStyle( c ).position === 'static' ) { c.style.position = 'relative'; }
+		return ( c.__hoP = ps );
+	}
+	function hoCards( g, box ) {
+		var br = box.getBoundingClientRect(), out = [];
+		Array.prototype.forEach.call( g.querySelectorAll( '.tdg__card' ), function ( c ) {
+			var img = c.querySelector( '.tdg__img' );
+			if ( ! img || ! c.offsetWidth ) { return; }
+			var r = c.getBoundingClientRect();
+			if ( r.width < 2 || r.height < 2 || r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight ) { return; }
+			var q = [];
+			hoProbes( c ).forEach( function ( d ) { var pr = d.getBoundingClientRect(); q.push( pr.left - br.left, pr.top - br.top ); } );
+			// Seen from behind (corners flipped) = not visible on that side.
+			var area = ( q[2] - q[0] ) * ( q[5] - q[1] ) - ( q[4] - q[0] ) * ( q[3] - q[1] );
+			var op = 1, n = img;
+			while ( n && n !== g ) { op *= parseFloat( getComputedStyle( n ).opacity ) || 0; n = n.parentNode; }
+			if ( area <= 0 ) { op = 0; }
+			var inner = c.querySelector( '.tdg__inner' ) || c;
+			out.push( { key: img.currentSrc || img.src, src: img.currentSrc || img.src, q: q, w: c.offsetWidth, h: c.offsetHeight,
+				op: op, rad: getComputedStyle( inner ).borderRadius || '0' } );
+		} );
+		return out;
+	}
+	// Each picture in the next design takes over the same picture from this design and MOVES there; pictures
+	// this design shows more than once (or doesn't have) appear in place; pictures with no place in the next
+	// design disappear in place.
+	function hoPairs( a, b ) {
+		var byKey = {}, taken = {}, pairs = [];
+		a.forEach( function ( x, i ) { if ( x.op > 0.05 && byKey[ x.key ] == null ) { byKey[ x.key ] = i; } } );
+		a.forEach( function ( x, i ) { if ( byKey[ x.key ] == null ) { byKey[ x.key ] = i; } } );
+		b.forEach( function ( y ) {
+			var i = byKey[ y.key ];
+			if ( i != null && ! taken[ i ] ) { taken[ i ] = 1; pairs.push( [ a[ i ], y ] ); } else { pairs.push( [ null, y ] ); }
+		} );
+		a.forEach( function ( x, i ) { if ( ! taken[ i ] ) { pairs.push( [ x, null ] ); } } );
+		return pairs;
+	}
+	// Draws one handoff frame: h 0 = design A exactly as it is, 1 = design B exactly. The flying copies match
+	// the real cards corner for corner at both ends, so the swap between real cards and copies is invisible.
+	function hoFrame( box, A, B, h ) {
+		var layer = box.__hoLayer;
+		if ( ! layer ) {
+			layer = document.createElement( 'div' );
+			layer.className = 'tdg-handoff-layer';
+			layer.setAttribute( 'aria-hidden', 'true' );
+			layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none;z-index:6;';
+			box.appendChild( layer );
+			box.__hoLayer = layer;
+		}
+		var a = hoCards( A, box ), b = hoCards( B, box );
+		if ( reduce || ! a.length || ! b.length ) { // crossfade (canvas designs, reduced motion)
+			layer.style.display = 'none';
+			A.style.opacity = String( 1 - h ); B.style.opacity = String( h );
+			return false;
+		}
+		var pairs = hoPairs( a, b ), n = pairs.length, stag = Math.min( 0.3, 0.012 * n );
+		A.style.opacity = '0'; B.style.opacity = '0';
+		layer.style.display = '';
+		while ( layer.children.length < n ) {
+			var im = document.createElement( 'img' );
+			im.alt = ''; im.decoding = 'async';
+			im.style.cssText = 'position:absolute;left:0;top:0;max-width:none;max-height:none;min-width:0;margin:0;padding:0;border:0;object-fit:cover;transform-origin:0 0;backface-visibility:visible;will-change:transform,opacity;';
+			layer.appendChild( im );
+		}
+		Array.prototype.forEach.call( layer.children, function ( im, i ) {
+			var pr = pairs[ i ];
+			if ( ! pr ) { im.style.display = 'none'; return; }
+			im.style.display = '';
+			var lo = n > 1 ? ( i / ( n - 1 ) ) * stag : 0;
+			var t = hoEase( clamp( ( h - lo ) / ( 1 - stag ), 0, 1 ) );
+			var f = pr[ 0 ], g2 = pr[ 1 ], q = [], w, hh, op, src, rad;
+			if ( f && g2 ) {
+				// Moving: corners travel from the old card's corners to the new card's, on a gentle arc.
+				var arc = Math.sin( Math.PI * t ), dx = ( g2.q[0] + g2.q[6] - f.q[0] - f.q[6] ) / 2, dy = ( g2.q[1] + g2.q[7] - f.q[1] - f.q[7] ) / 2;
+				var lift = arc * Math.min( 80, Math.sqrt( dx * dx + dy * dy ) * 0.15 );
+				for ( var k = 0; k < 8; k++ ) { q[ k ] = f.q[ k ] + ( g2.q[ k ] - f.q[ k ] ) * t - ( k % 2 ? lift : 0 ); }
+				w = f.w + ( g2.w - f.w ) * t; hh = f.h + ( g2.h - f.h ) * t;
+				op = f.op + ( g2.op - f.op ) * t; src = t < 0.5 ? f.src : g2.src; rad = t < 0.5 ? f.rad : g2.rad;
+			} else {
+				// Appearing / disappearing in place, with a small scale so it doesn't just blink.
+				var o = f || g2, e = f ? 1 - t : t, cx = ( o.q[0] + o.q[6] ) / 2, cy = ( o.q[1] + o.q[7] ) / 2, sc = 0.85 + 0.15 * e;
+				for ( var k2 = 0; k2 < 8; k2 += 2 ) { q[ k2 ] = cx + ( o.q[ k2 ] - cx ) * sc; q[ k2 + 1 ] = cy + ( o.q[ k2 + 1 ] - cy ) * sc; }
+				w = o.w; hh = o.h; op = o.op * e; src = o.src; rad = o.rad;
+			}
+			if ( im.getAttribute( 'src' ) !== src ) { im.setAttribute( 'src', src ); }
+			im.style.width = w + 'px'; im.style.height = hh + 'px';
+			im.style.borderRadius = rad;
+			im.style.transform = hoMatrix( w, hh, q );
+			im.style.opacity = String( op );
+		} );
+		return true;
+	}
+	function hoEnd( box, A, B, showB ) {
+		if ( box.__hoLayer ) { box.__hoLayer.style.display = 'none'; }
+		A.style.opacity = showB ? '0' : '1';
+		B.style.opacity = showB ? '1' : '0';
+	}
+
+	// Every few seconds: adjacent galleries with Handoff = Every few seconds take turns in one stage, each
+	// handing its images to the next. Pauses off screen, on hover and on a hidden tab.
+	function initHandoffTimers() {
+		if ( IN_EDITOR ) { return; }
+		var all = Array.prototype.slice.call( document.querySelectorAll( '.tdg[data-tdg-handoff="timer"]' ) );
+		var runs = [], cur = [];
+		Array.prototype.slice.call( document.querySelectorAll( '.tdg' ) ).forEach( function ( g ) {
+			if ( all.indexOf( g ) >= 0 && ! ( g.closest && g.closest( '.tdg-handoff-group' ) ) ) { cur.push( g ); }
+			else if ( cur.length ) { runs.push( cur ); cur = []; }
+		} );
+		if ( cur.length ) { runs.push( cur ); }
+		runs.forEach( function ( run ) {
+			if ( run.length < 2 ) { return; }
+			var anchor = tdgSectionOf( run[ 0 ] );
+			var box = document.createElement( 'div' );
+			box.className = 'tdg-handoff-group';
+			anchor.parentNode.insertBefore( box, anchor );
+			var stageH = 0;
+			run.forEach( function ( g ) {
+				var sec = tdgSectionOf( g );
+				box.appendChild( g );
+				if ( sec && sec !== box && tdgSectionEmpty( sec ) ) { sec.classList.add( 'tdg-choreo-vacated' ); }
+			} );
+			run.forEach( function ( g ) { stageH = Math.max( stageH, g.offsetHeight ); } );
+			box.style.position = 'relative';
+			box.style.height = ( stageH || 480 ) + 'px';
+			run.forEach( function ( g, i ) {
+				g.style.position = 'absolute'; g.style.left = '0'; g.style.right = '0'; g.style.top = '0';
+				g.style.opacity = i === 0 ? '1' : '0';
+				g.style.transition = 'none';
+				if ( i ) { g.setAttribute( 'aria-hidden', 'true' ); g.inert = true; }
+			} );
+			var every = Math.max( 1.5, parseFloat( run[ 0 ].getAttribute( 'data-tdg-handoff-every' ) ) || 4 ) * 1000;
+			var dur = Math.max( 0.3, parseFloat( run[ 0 ].getAttribute( 'data-tdg-handoff-dur' ) ) || 1.8 ) * 1000;
+			var cur2 = 0, busy = false, hover = false, seen = true, waited = 0, last = 0;
+			box.addEventListener( 'mouseenter', function () { hover = true; } );
+			box.addEventListener( 'mouseleave', function () { hover = false; } );
+			if ( window.IntersectionObserver ) {
+				new IntersectionObserver( function ( en ) { seen = en[ 0 ].isIntersecting; } ).observe( box );
+			}
+			function go() {
+				var A = run[ cur2 ], nx = ( cur2 + 1 ) % run.length, B = run[ nx ], t0 = 0;
+				busy = true;
+				B.style.zIndex = '1'; A.style.zIndex = '0';
+				function step( now ) {
+					if ( ! t0 ) { t0 = now; }
+					var h = clamp( ( now - t0 ) / dur, 0, 1 );
+					hoFrame( box, A, B, h );
+					if ( h < 1 ) { requestAnimationFrame( step ); return; }
+					hoEnd( box, A, B, true );
+					A.setAttribute( 'aria-hidden', 'true' ); A.inert = true;
+					B.removeAttribute( 'aria-hidden' ); B.inert = false;
+					cur2 = nx; busy = false; waited = 0;
+				}
+				requestAnimationFrame( step );
+			}
+			function tick( now ) {
+				var dt = last ? now - last : 0; last = now;
+				if ( ! busy && seen && ! hover && ! document.hidden ) {
+					waited += dt;
+					if ( waited >= every ) { go(); }
+				}
+				requestAnimationFrame( tick );
+			}
+			requestAnimationFrame( tick );
 		} );
 	}
 
@@ -5948,6 +6170,7 @@
 		// claim them, so the single-gallery pass below skips the ones that belong to a chain. A lone
 		// chained gallery (no adjacent partner) is left for initChoreo to drive on its own.
 		initChoreoChain();
+		initHandoffTimers();
 		els = document.querySelectorAll( '.tdg--scroll-choreography' );
 		for ( i = 0; i < els.length; i++ ) { initChoreo( els[ i ] ); }
 		// Child-theme-registered designs (one querySelectorAll per key).

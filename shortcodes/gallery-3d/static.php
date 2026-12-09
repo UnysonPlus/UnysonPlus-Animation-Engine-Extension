@@ -64,7 +64,7 @@ if ( ! function_exists( '_fw_gallery_3d_enqueue_instance' ) ) :
 		// ScrollTrigger (robust pin, scrub). Load the bundled GSAP + ScrollTrigger (same handles the Scroll
 		// Motion engine uses, so they dedupe) and make the gallery runtime depend on ScrollTrigger so it
 		// loads AFTER it and takes the GSAP path.
-		$is_chained = ( isset( $atts['chain'] ) && $atts['chain'] === 'yes' );
+		$is_chained = ( isset( $atts['chain'] ) && $atts['chain'] === 'yes' ) || ( isset( $atts['handoff'] ) && $atts['handoff'] === 'scroll' ); // Handoff on scroll rides the chain
 		if ( ( 'scroll_choreography' === $design || $is_chained ) && function_exists( 'upw_anim_scroll_handle' ) ) {
 			// The engine's own scroll core (pin + scrub; Roadmap Phase 9d), loaded before the gallery runtime.
 			$core = upw_anim_scroll_handle();

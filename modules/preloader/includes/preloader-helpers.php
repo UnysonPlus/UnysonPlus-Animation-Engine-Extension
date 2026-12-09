@@ -96,6 +96,9 @@ if ( ! function_exists( 'upw_preloader_settings' ) ) :
 			'logo'    => $logo_url,
 			'min'     => (float) $get( 'preloader_min', 0.4 ),
 			'fade'    => (float) $get( 'preloader_fade', 0.5 ),
+			'handoff'        => ( 'yes' === $get( 'preloader_handoff', 'no' ) ),
+			'handoff_dur'    => (float) $get( 'preloader_handoff_dur', 0.9 ),
+			'handoff_target' => trim( (string) $get( 'preloader_handoff_target', '' ) ),
 		);
 		return $s;
 	}
