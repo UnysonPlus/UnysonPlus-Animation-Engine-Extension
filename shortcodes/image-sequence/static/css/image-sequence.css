@@ -16,3 +16,8 @@
 .sc-seq--inview { overflow: hidden; background: var(--seq-bg, #0b0f1a); }
 
 .sc-seq__canvas { display: block; width: 100%; height: 100%; }
+
+/* Drag to turn: a grab cursor, no text selection or page scroll-jacking sideways while dragging. */
+.sc-seq--drag { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sc-seq--drag.is-dragging { cursor: grabbing; }
+.sc-seq--drag:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

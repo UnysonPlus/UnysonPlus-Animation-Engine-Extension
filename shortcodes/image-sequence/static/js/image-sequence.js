@@ -81,9 +81,73 @@
         if (mode === 'pin') { var r = el.getBoundingClientRect(), dist = r.height - vh; return dist <= 0 ? 0 : clamp(-r.top / dist, 0, 1); }
         var r2 = host.getBoundingClientRect(); return clamp((vh - r2.top) / (vh + r2.height), 0, 1);
       }
+      // Autoplay + Drag to turn: driven by time or by the pointer instead of the scroll.
+      function playOrDrag() {
+        var n = frames.length, pos = 0, seen = true;
+        window.addEventListener('resize', function () { resize(); draw(cur < 0 ? 0 : cur); }, { passive: true });
+        draw(0);
+        if (REDUCE && mode === 'auto') return; // a still frame; Drag to turn stays usable (it moves only on request)
+        if ('IntersectionObserver' in window) { new IntersectionObserver(function (en) { seen = en[0].isIntersecting; }).observe(el); }
+        if (mode === 'auto') {
+          var fps = parseFloat(el.getAttribute('data-seq-fps')) || 24, ping = el.getAttribute('data-seq-loop') === 'pingpong', t = 0, last = 0;
+          (function tick(now) {
+            var dt = last ? Math.min(100, now - last) : 0; last = now;
+            if (seen && !document.hidden) {
+              t += dt * fps / 1000;
+              var k = Math.floor(t), i;
+              if (ping && n > 1) { var c = k % (2 * n - 2); i = c < n ? c : 2 * n - 2 - c; } else { i = k % n; }
+              if (reverse) { i = n - 1 - i; }
+              if (i !== cur) { draw(i); }
+            }
+            requestAnimationFrame(tick);
+          })(0);
+          return;
+        }
+        // Drag to turn: one full drag across the element = one pass through the frames, with a little
+        // momentum after letting go; arrow keys step a frame (Shift: ten).
+        var wrap = el.getAttribute('data-seq-wrap') !== 'no', down = false, x0 = 0, p0 = 0, vel = 0, lastX = 0, lastT = 0, coast = false;
+        function setPos(p) {
+          pos = wrap ? ((p % n) + n) % n : clamp(p, 0, n - 1);
+          var i = Math.round(pos) % n; if (reverse) { i = n - 1 - i; }
+          if (i !== cur) { draw(i); }
+        }
+        el.addEventListener('pointerdown', function (e) {
+          down = true; coast = false; x0 = lastX = e.clientX; p0 = pos; vel = 0; lastT = performance.now();
+          el.classList.add('is-dragging');
+          try { el.setPointerCapture(e.pointerId); } catch (er) {}
+        });
+        el.addEventListener('pointermove', function (e) {
+          if (!down) return;
+          var now = performance.now(), per = n / Math.max(1, cw);
+          setPos(p0 - (e.clientX - x0) * per);
+          if (now > lastT) { vel = -(e.clientX - lastX) * per / (now - lastT) * 16; }
+          lastX = e.clientX; lastT = now;
+        });
+        function up() {
+          if (!down) return;
+          down = false; el.classList.remove('is-dragging');
+          if (REDUCE || Math.abs(vel) < 0.05) return;
+          coast = true;
+          (function glide() {
+            if (!coast) return;
+            vel *= 0.92; setPos(pos + vel);
+            if (Math.abs(vel) > 0.02) { requestAnimationFrame(glide); } else { coast = false; }
+          })();
+        }
+        el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        el.addEventListener('keydown', function (e) {
+          var step = e.shiftKey ? 10 : 1;
+          if (e.key === 'ArrowRight') { coast = false; setPos(pos + step); e.preventDefault(); }
+          else if (e.key === 'ArrowLeft') { coast = false; setPos(pos - step); e.preventDefault(); }
+          else if (e.key === 'Home') { coast = false; setPos(0); e.preventDefault(); }
+          else if (e.key === 'End') { coast = false; setPos(n - 1); e.preventDefault(); }
+        });
+      }
+
       function indexFor() { var i = Math.round(progress() * (frames.length - 1)); return reverse ? (frames.length - 1 - i) : i; }
 
       resize();
+      if (mode === 'auto' || mode === 'drag') { playOrDrag(); return; }
       draw(indexFor());
       if (REDUCE) return; // static frame only
 

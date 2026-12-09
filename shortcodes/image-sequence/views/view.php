@@ -54,7 +54,8 @@ if ( ! function_exists( 'sc_seq_frames' ) ) {
 
 $frames = sc_seq_frames( $atts );
 
-$mode   = sc_get( 'mode', $atts, 'pin' ) === 'inview' ? 'inview' : 'pin';
+$mode   = (string) sc_get( 'mode', $atts, 'pin' );
+if ( ! in_array( $mode, array( 'pin', 'inview', 'auto', 'drag' ), true ) ) { $mode = 'pin'; }
 $fit    = sc_get( 'fit', $atts, 'cover' ) === 'contain' ? 'contain' : 'cover';
 $dir    = sc_get( 'direction', $atts, 'forward' ) === 'reverse' ? 'reverse' : 'forward';
 $pinlen = max( 1, min( 6, (int) sc_get( 'pin_length', $atts, 2 ) ) );
@@ -73,6 +74,14 @@ $data  = ' data-seq-frames="' . esc_attr( wp_json_encode( $frames ) ) . '"';
 $data .= ' data-seq-mode="' . esc_attr( $mode ) . '"';
 $data .= ' data-seq-fit="' . esc_attr( $fit ) . '"';
 $data .= ' data-seq-dir="' . esc_attr( $dir ) . '"';
+if ( 'auto' === $mode ) {
+	$data .= ' data-seq-fps="' . esc_attr( (string) max( 4, min( 60, (int) sc_get( 'fps', $atts, 24 ) ) ) ) . '"';
+	$data .= ' data-seq-loop="' . ( 'pingpong' === sc_get( 'loop', $atts, 'loop' ) ? 'pingpong' : 'loop' ) . '"';
+}
+if ( 'drag' === $mode ) {
+	$data .= ' data-seq-wrap="' . ( 'no' === sc_get( 'wrap', $atts, 'yes' ) ? 'no' : 'yes' ) . '"';
+	$data .= ' tabindex="0" role="img" aria-roledescription="' . esc_attr__( '360° viewer', 'fw' ) . '" aria-label="' . esc_attr__( 'Drag, swipe or use the arrow keys to turn', 'fw' ) . '"';
+}
 
 if ( $mode === 'pin' ) {
 	$outer_style = '--seq-screens:' . ( $pinlen + 1 ) . ';--seq-bg:' . esc_attr( $bg ) . ';';
@@ -81,7 +90,7 @@ if ( $mode === 'pin' ) {
 		. '</div>';
 } else {
 	$outer_style = 'height:' . $height . 'px;--seq-bg:' . esc_attr( $bg ) . ';';
-	echo '<div class="sc-seq sc-seq--inview" style="' . esc_attr( $outer_style ) . '"' . $data . '>'
+	echo '<div class="sc-seq sc-seq--inview' . ( 'inview' !== $mode ? ' sc-seq--' . $mode : '' ) . '" style="' . esc_attr( $outer_style ) . '"' . $data . '>'
 		. '<canvas class="sc-seq__canvas"></canvas>'
 		. '</div>';
 }

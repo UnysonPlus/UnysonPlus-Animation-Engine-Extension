@@ -89,12 +89,35 @@ $options = array(
 					'mode' => array(
 						'type'    => 'select',
 						'label'   => __( 'Mode', 'fw' ),
-						'desc'    => __( '"Pin & scrub" holds the sequence full-screen while it plays with scroll; "Scrub in view" plays it as the element passes the viewport.', 'fw' ),
+						'desc'    => __( '"Pin & scrub" holds the sequence full-screen while it plays with scroll; "Scrub in view" plays it as the element passes the viewport; "Autoplay" plays it on its own, looping; "Drag to turn" lets visitors drag (or swipe, or use the arrow keys) through the frames, like turning a product in a 360° viewer.', 'fw' ),
 						'value'   => 'pin',
 						'choices' => array(
 							'pin'    => __( 'Pin & scrub (full-screen)', 'fw' ),
 							'inview' => __( 'Scrub while in view', 'fw' ),
+							'auto'   => __( 'Autoplay (loop)', 'fw' ),
+							'drag'   => __( 'Drag to turn (360°)', 'fw' ),
 						),
+					),
+					'fps' => array(
+						'type'       => 'slider',
+						'label'      => __( 'Frames per second — Autoplay', 'fw' ),
+						'desc'       => __( 'How fast Autoplay runs through the frames. It pauses while the element is off screen.', 'fw' ),
+						'value'      => 24,
+						'properties' => array( 'min' => 4, 'max' => 60, 'step' => 1 ),
+					),
+					'loop' => array(
+						'type'    => 'select',
+						'label'   => __( 'Loop — Autoplay', 'fw' ),
+						'value'   => 'loop',
+						'choices' => array( 'loop' => __( 'Start over at the end', 'fw' ), 'pingpong' => __( 'Play back and forth', 'fw' ) ),
+					),
+					'wrap' => array(
+						'type'         => 'switch',
+						'label'        => __( 'Turn all the way round — Drag to turn', 'fw' ),
+						'desc'         => __( 'On for frames that go full circle (a 360° turntable): dragging past the last frame continues from the first. Off stops at the first and last frame.', 'fw' ),
+						'value'        => 'yes',
+						'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+						'left-choice'  => array( 'value' => 'no', 'label' => __( 'No', 'fw' ) ),
 					),
 					'pin_length' => array(
 						'type'       => 'slider',
@@ -129,8 +152,8 @@ $options = array(
 					),
 					'height' => array(
 						'type'         => 'number',
-						'label'        => __( 'Height (px) — "Scrub in view" only', 'fw' ),
-						'desc'         => __( 'The element height when Mode is "Scrub in view". Pinned mode is always full-screen.', 'fw' ),
+						'label'        => __( 'Height (px) — all modes except Pin', 'fw' ),
+						'desc'         => __( 'The element height for "Scrub in view", "Autoplay" and "Drag to turn". Pinned mode is always full-screen.', 'fw' ),
 						'value'        => 520,
 						'min'          => 160,
 						'step'         => 10,
