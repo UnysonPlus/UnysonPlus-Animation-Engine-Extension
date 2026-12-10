@@ -118,7 +118,19 @@ if ( ! function_exists( 'upw_anim_scroll_handle' ) ) :
 		if ( ! $split ) {
 			return $h;
 		}
-		$s = 'upw-split';
+		return upw_anim_split_handle();
+	}
+endif;
+
+if ( ! function_exists( 'upw_anim_split_handle' ) ) :
+	/** Register + enqueue the text splitter alone (window.upwSplit) and return its handle. */
+	function upw_anim_split_handle() {
+		$s   = 'upw-split';
+		$ext = function_exists( 'fw_ext' ) ? fw_ext( 'animation-engine' ) : null;
+		if ( ! $ext ) {
+			return $s;
+		}
+		$ver = $ext->manifest->get_version();
 		if ( ! wp_script_is( $s, 'registered' ) ) {
 			$abs = $ext->get_declared_path( '/static/js/upw-split.js' );
 			wp_register_script( $s, fw_min_uri( $ext->get_declared_URI( '/static/js/upw-split.js' ) ), array(), upw_anim_asset_ver( $ver, $abs ), true );

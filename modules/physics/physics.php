@@ -18,6 +18,7 @@
  *   Entrance  : gravity · rise · sag · ragdoll · pop
  *   Container : bounded
  *   Reaction  : jelly · squash · recoil · shake · spin
+ *   Groups    : pile · repel_field (many items inside one element)
  * Saved value shape (multi-picker): [ 'effect' => 'float', 'float' => [ 'amount' => 12, … ] ]
  *
  * This file is a thin loader — the module is split into includes/ for maintainability

@@ -34,7 +34,7 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 		'type'         => 'multi-picker',
 		'label'        => __( 'Physics', 'fw' ),
 		'desc'         => __( 'A physics-driven motion applied to this element.', 'fw' ),
-		'help'         => __( 'Physics Effects (Animation Engine): a catalog of spring/verlet motions — drag & throw, cursor spring/attract/repel/orbit, float/sway/pendulum/breathe, gravity drop/rise/sag/ragdoll, pop, jelly/squash/recoil/shake/spin. No library. Honours "reduce motion"; pointer-following effects are skipped on touch.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
+		'help'         => __( 'Physics Effects (Animation Engine): a catalog of spring/verlet motions — drag & throw, cursor spring/attract/repel/orbit, float/sway/pendulum/breathe, gravity drop/rise/sag/ragdoll, pop, jelly/squash/recoil/shake/spin, and group effects (Gravity Pile, Repel Field). No library. Honours "reduce motion"; pointer-following effects are skipped on touch.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 		'popover'      => true,
 		'show_borders' => false,
 		'value'        => array( 'effect' => 'none' ),
@@ -78,6 +78,9 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 						'sag'          => $tile( 'sag',          __( 'Weight Sag', 'fw' ) ),
 						// Container
 						'bounded'      => $tile( 'bounded',      __( 'Bounce Box', 'fw' ) ),
+						// Groups: many items inside one element
+						'pile'         => $tile( 'pile',         __( 'Gravity Pile', 'fw' ) ),
+						'repel_field'  => $tile( 'repel_field',  __( 'Repel Field', 'fw' ) ),
 						// Reaction
 						'jelly'        => $tile( 'jelly',        __( 'Jelly', 'fw' ) ),
 						'spin'         => $tile( 'spin',         __( 'Momentum Spin', 'fw' ) ),
@@ -90,6 +93,7 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 						'grp_pointer' => array( 'label' => __( 'Pointer', 'fw' ), 'ids' => array( 'attract', 'tilt_inertia', 'orbit_cursor', 'repel', 'rubber_band', 'spring' ) ),
 						'grp_ambient' => array( 'label' => __( 'Ambient', 'fw' ), 'ids' => array( 'breathing', 'drift', 'float', 'levitate', 'orbit', 'pendulum', 'sway', 'wobble' ) ),
 						'grp_entrance' => array( 'label' => __( 'Entrance', 'fw' ), 'ids' => array( 'gravity', 'rise', 'pop', 'ragdoll', 'sag' ) ),
+						'grp_group' => array( 'label' => __( 'Groups', 'fw' ), 'ids' => array( 'pile', 'repel_field' ) ),
 						'grp_reaction' => array( 'label' => __( 'Reaction', 'fw' ), 'ids' => array( 'bounded', 'jelly', 'spin', 'recoil', 'shake', 'squash' ) ),
 					),
 					array( 'none' )
@@ -190,6 +194,21 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 			),
 			'bounded' => array(
 				'speed' => upw_phys_slider( __( 'Speed', 'fw' ), 1, 0.3, 3, 0.1 ),
+			),
+			'repel_field' => upw_phys_items() + array(
+				'direction' => array( 'type' => 'select', 'label' => __( 'Direction', 'fw' ), 'value' => 'push', 'choices' => array( 'push' => __( 'Away from the cursor', 'fw' ), 'pull' => __( 'Toward the cursor', 'fw' ) ) ),
+				'radius'    => upw_phys_slider( __( 'Radius (px)', 'fw' ), 160, 40, 400, 10, __( 'How near the cursor has to be.', 'fw' ) ),
+				'distance'  => upw_phys_slider( __( 'Distance (px)', 'fw' ), 60, 10, 200, 5, __( 'How far an item can move.', 'fw' ) ),
+				'stiffness' => upw_phys_slider( __( 'Springiness', 'fw' ), 0.12, 0.03, 0.35, 0.01 ),
+				'turn'      => upw_phys_slider( __( 'Turn (°)', 'fw' ), 8, 0, 45, 1 ),
+			),
+			'pile' => upw_phys_items() + array(
+				'mode'    => array( 'type' => 'select', 'label' => __( 'Motion', 'fw' ), 'value' => 'fall', 'choices' => array( 'fall' => __( 'Fall and pile up', 'fw' ), 'float' => __( 'Float and bounce', 'fw' ), 'center' => __( 'Gather in the middle', 'fw' ) ) ),
+				'pointer' => array( 'type' => 'select', 'label' => __( 'Cursor', 'fw' ), 'value' => 'drag', 'choices' => array( 'drag' => __( 'Drag and throw', 'fw' ), 'push' => __( 'Push away', 'fw' ), 'none' => __( 'Nothing', 'fw' ) ) ),
+				'kick'    => array( 'type' => 'switch', 'label' => __( 'Click to throw up', 'fw' ), 'desc' => __( 'A click on the empty space throws the items near it.', 'fw' ), 'value' => 'yes', 'left-choice' => array( 'value' => 'no', 'label' => __( 'Off', 'fw' ) ), 'right-choice' => array( 'value' => 'yes', 'label' => __( 'On', 'fw' ) ) ),
+				'gravity' => upw_phys_slider( __( 'Gravity', 'fw' ), 1, 0.2, 2, 0.1 ),
+				'bounce'  => upw_phys_slider( __( 'Bounciness', 'fw' ), 0.3, 0, 0.9, 0.05 ),
+				'height'  => upw_phys_slider( __( 'Minimum height (px)', 'fw' ), 0, 0, 900, 20, __( 'Room for the pile. 0 keeps the natural height.', 'fw' ) ),
 			),
 			'jelly' => array(
 				'intensity' => upw_phys_slider( __( 'Wobble', 'fw' ), 0.5, 0.15, 1, 0.05 ),

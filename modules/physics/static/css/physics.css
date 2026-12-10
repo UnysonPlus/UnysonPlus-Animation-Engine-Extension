@@ -22,3 +22,8 @@
 /* Tilting / swinging / thrown elements can lean past the screen edge; clip their section sideways so
    the page never gets wider than a phone (overflow-x: clip makes no scroll container). */
 section:has([data-phys]) { overflow-x: clip; }
+
+/* Gravity Pile: items fall in from above the top edge, so the element clips them. */
+.upw-pile { overflow: hidden; overflow: clip; }
+.upw-pile--drag .upw-pile__item { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.upw-pile--drag.is-dragging, .upw-pile--drag.is-dragging * { cursor: grabbing !important; }

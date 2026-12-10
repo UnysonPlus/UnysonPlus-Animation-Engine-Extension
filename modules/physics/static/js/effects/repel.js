@@ -12,7 +12,7 @@ PH.repel = function (el) {
 			return true;
 		}
 		document.addEventListener('pointermove', function (e) {
-			var r = el.getBoundingClientRect(); var dx = (r.left + r.width / 2) - e.clientX, dy = (r.top + r.height / 2) - e.clientY, d = Math.sqrt(dx * dx + dy * dy);
+			var r = el.getBoundingClientRect(); /* from its own place, not where it was pushed to */ var dx = (r.left + r.width / 2 - x) - e.clientX, dy = (r.top + r.height / 2 - y) - e.clientY, d = Math.sqrt(dx * dx + dy * dy);
 			if (d < radius && d > 0.001) { var f = (1 - d / radius) * radius * strength * 0.5; tx = dx / d * f; ty = dy / d * f; } else { tx = 0; ty = 0; }
 			if (!active) { active = true; add(loop); }
 		}, { passive: true });

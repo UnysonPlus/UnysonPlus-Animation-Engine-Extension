@@ -3,7 +3,7 @@
 A per-element physics motion added via any element's **Animations** tab (mirrors the Hover
 module). Self-contained vanilla JS — a tiny spring/verlet integrator, no library.
 
-## Effects (picker id `effect`) — 27, grouped
+## Effects (picker id `effect`) — 29, grouped
 - **Drag:** `draggable` (spring back / glide-to-stop, axis-lockable), `slingshot` (drag & fling
   with overshoot).
 - **Pointer** (skipped on touch): `spring` (lean), `attract` (follow), `repel` (push away),
@@ -15,6 +15,10 @@ module). Self-contained vanilla JS — a tiny spring/verlet integrator, no libra
   `ragdoll` (drop+tumble), `pop` (scale overshoot).
 - **Container:** `bounded` (bounces around the parent, DVD-style).
 - **Reaction** (hover/click trigger): `jelly`, `squash`, `recoil`, `shake`, `spin` (flick-to-spin).
+- **Groups** (many items inside one element; `static/js/effects/_group.js` finds them): `repel_field` (each item moves
+  away from / toward the pointer), `pile` (Gravity Pile: rigid bodies that fall, float or gather; drag and throw; its
+  solver is in `pile.js`). They move items with the CSS `translate` / `rotate` properties, not `transform`, so hover and
+  entrance transforms on the items still work. Both also work on touch.
 
 Each effect's options live under `physics.choices[<fx>]`; **physics.php stamps every scalar option
 as `data-phys-<key-with-dashes>`** (so the emit stays compact) and the JS reads the ones it needs

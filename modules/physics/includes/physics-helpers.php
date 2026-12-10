@@ -30,6 +30,7 @@ if ( ! function_exists( 'upw_physics_effects' ) ) :
 			'float', 'levitate', 'sway', 'pendulum', 'wobble', 'breathing', 'drift', 'orbit',
 			'gravity', 'rise', 'sag', 'ragdoll', 'pop', 'bounded',
 			'jelly', 'squash', 'recoil', 'shake', 'spin',
+			'repel_field', 'pile',
 		);
 	}
 endif;
@@ -39,6 +40,33 @@ if ( ! function_exists( 'upw_phys_slider' ) ) :
 	/** Builds a physics slider option field by delegating to the shared upw_anim_slider builder. */
 	function upw_phys_slider( $label, $val, $min, $max, $step, $desc = '' ) {
 		return upw_anim_slider( $label, $val, $min, $max, $step, $desc ); // delegates to the shared builder
+	}
+endif;
+if ( ! function_exists( 'upw_phys_items' ) ) :
+	/** The "what moves" fields the group effects share (Repel Field, Gravity Pile). */
+	function upw_phys_items() {
+		return array(
+			'items'    => array(
+				'type'    => 'select',
+				'label'   => __( 'What moves', 'fw' ),
+				'desc'    => __( 'Use this on a section, column or flexbox that holds several things.', 'fw' ),
+				'value'   => 'auto',
+				'choices' => array(
+					'auto'     => __( 'Each item inside (automatic)', 'fw' ),
+					'images'   => __( 'Images and icons', 'fw' ),
+					'buttons'  => __( 'Buttons and links', 'fw' ),
+					'words'    => __( 'Each word', 'fw' ),
+					'letters'  => __( 'Each letter', 'fw' ),
+					'selector' => __( 'A CSS selector', 'fw' ),
+				),
+			),
+			'selector' => array(
+				'type'  => 'text',
+				'label' => __( 'CSS selector', 'fw' ),
+				'desc'  => __( 'Only for "A CSS selector", e.g. .my-tag', 'fw' ),
+				'value' => '',
+			),
+		);
 	}
 endif;
 if ( ! function_exists( 'upw_phys_trigger' ) ) :

@@ -39,9 +39,12 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 	}
 
 	// On-demand assets: record this effect so ONLY its JS partial (+ the tiny base CSS) is
-	// enqueued, not the whole 27-effect bundle.
+	// enqueued, not the whole 29-effect bundle.
 	if ( function_exists( 'upw_anim_use_asset' ) ) {
 		upw_anim_use_asset( 'physics', $effect );
+		if ( isset( $o['items'] ) && in_array( $o['items'], array( 'words', 'letters' ), true ) && function_exists( 'upw_anim_split_handle' ) ) {
+			upw_anim_split_handle(); // Repel Field / Gravity Pile on words or letters
+		}
 	}
 	return $attr;
 }, 22, 2 );
@@ -80,6 +83,7 @@ if ( function_exists( 'upw_anim_register_assets' ) ) {
 			// Pointer/drag/reaction helpers kept OUT of the core — loaded only when a pointer- or
 			// trigger-driven effect (drag / spring / jelly / recoil / …) is on the page.
 			'js_shared'     => array(
+				'group'   => array( 'repel_field', 'pile' ),
 				'pointer' => array( 'draggable', 'slingshot', 'spring', 'attract', 'jelly', 'squash', 'recoil', 'shake', 'spin' ),
 			),
 			'js_cfg'        => function () {
