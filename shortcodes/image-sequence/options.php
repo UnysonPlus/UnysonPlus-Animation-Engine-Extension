@@ -21,9 +21,10 @@ $options = array(
 							'source' => array(
 								'type'    => 'select',
 								'label'   => __( 'Frames from', 'fw' ),
-								'desc'    => __( 'Where the sequence frames come from. A URL pattern is best for long (100+) sequences; uploads are easiest for short ones.', 'fw' ),
+								'desc'    => __( 'Where the sequence frames come from. A zip is easiest: one file, unpacked for you. Pick frames one by one for a short set, or use a URL pattern for frames hosted elsewhere.', 'fw' ),
 								'choices' => array(
 									'upload'  => __( 'Uploaded frames', 'fw' ),
+									'zip'     => __( 'A zip of frames', 'fw' ),
 									'pattern' => __( 'Numbered URL pattern', 'fw' ),
 								),
 							),
@@ -35,6 +36,15 @@ $options = array(
 									'desc'        => __( 'Upload the frames in order (drag to reorder). Use evenly-sized images.', 'fw' ),
 									'type'        => 'multi-upload',
 									'images_only' => true,
+								),
+							),
+							'zip' => array(
+								'file' => array(
+									'label'       => __( 'Frames zip', 'fw' ),
+									'desc'        => __( 'One .zip of pictures (WebP, JPG, PNG or AVIF), up to 600. They play in the order of their names: frame-1, frame-2 … frame-10.', 'fw' ),
+									'type'        => 'upload',
+									'images_only' => false,
+									'files_ext'   => array( 'zip' ),
 								),
 							),
 							'pattern' => array(

@@ -36,15 +36,15 @@
       var canvas = el.querySelector('.sc-seq__canvas'); if (!canvas) return;
       var ctx = canvas.getContext('2d');
       var host = mode === 'pin' ? (el.querySelector('.sc-seq__pin') || el) : el;
-      var imgs = new Array(frames.length), loaded = new Array(frames.length), cur = -1;
+      var imgs = new Array(frames.length), loaded = new Array(frames.length), cur = -1, want = 0;
       var cw = 0, ch = 0, dpr = Math.min(2, window.devicePixelRatio || 1), firstDrawn = false;
 
       frames.forEach(function (src, i) {
         var im = new Image(); im.decoding = 'async';
         im.onload = function () {
           loaded[i] = true;
-          if (!firstDrawn) { firstDrawn = true; resize(); draw(indexFor()); }
-          else if (i === cur) draw(cur);
+          if (!firstDrawn) { firstDrawn = true; resize(); draw(mode === 'auto' || mode === 'drag' ? want : indexFor()); }
+          else if (i === want) draw(want); // the frame asked for while it was still loading
         };
         im.src = src; imgs[i] = im;
       });
@@ -61,6 +61,7 @@
 
       function draw(i) {
         if (i < 0 || i >= frames.length) return;
+        want = i;
         if (!loaded[i]) { var j = nearestLoaded(i); if (j < 0) return; i = j; }
         var im = imgs[i]; var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
         if (!iw || !ih) return;

@@ -43,6 +43,9 @@ class FW_Extension_Animation_Engine extends FW_Extension {
 		// Reveal Packs — clutter-free asset store for Interactive Reveal / Image Sequence.
 		require_once dirname( __FILE__ ) . '/includes/reveal-packs.php';
 
+		// Frame zips — Image Sequence frames uploaded as one .zip and unpacked once.
+		require_once dirname( __FILE__ ) . '/includes/frame-zip.php';
+
 		// `gallery-3d-preview` option type: a live, in-modal preview of the Motion Gallery designs
 		// (admin-only; value-less — renders nothing on the front end). Registered on the option-types
 		// init action, matching the shortcodes extension's own custom option types.

@@ -32,6 +32,11 @@ if ( ! function_exists( 'sc_seq_frames' ) ) {
 					$urls[] = esc_url_raw( str_replace( '%d', $num, $pattern ) );
 				}
 			}
+		} elseif ( $source === 'zip' ) {
+			$zip    = (array) sc_get( 'frames_source/zip/file', $atts, array() );
+			$zip_id = isset( $zip['attachment_id'] ) ? (int) $zip['attachment_id'] : 0;
+			if ( ! $zip_id || ! function_exists( 'upw_frame_zip_frames' ) ) { return array(); }
+			return upw_frame_zip_frames( $zip_id ); // URLs, or a WP_Error saying what is wrong with the zip
 		} else {
 			$frames = sc_get( 'frames_source/upload/frames', $atts, array() );
 			if ( is_array( $frames ) ) {
@@ -62,10 +67,15 @@ $pinlen = max( 1, min( 6, (int) sc_get( 'pin_length', $atts, 2 ) ) );
 $height = max( 160, (int) sc_get( 'height', $atts, 520 ) );
 $bg     = function_exists( 'sc_color_to_css' ) ? sc_color_to_css( sc_get( 'bg', $atts, '' ), '#0b0f1a' ) : '#0b0f1a';
 
+$problem = '';
+if ( is_wp_error( $frames ) ) {
+	$problem = $frames->get_error_message();
+	$frames  = array();
+}
 if ( empty( $frames ) ) {
 	if ( fw_is_editor_context() ) {
 		echo '<div class="sc-seq__empty" style="padding:2rem;text-align:center;color:#888;border:1px dashed #ccd;border-radius:8px;">'
-			. esc_html__( 'Image Sequence — add frames (upload or a URL pattern) to preview.', 'fw' ) . '</div>';
+			. esc_html( $problem !== '' ? $problem : __( 'Image Sequence — add frames (a zip, uploads or a URL pattern) to preview.', 'fw' ) ) . '</div>';
 	}
 	return;
 }
