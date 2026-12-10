@@ -39,6 +39,14 @@
 		if (!window.upwSplit) { return []; }
 		var out = [], blocks = all(host, 'h1,h2,h3,h4,h5,h6,p,li,blockquote');
 		if (!blocks.length) { blocks = [host]; }
+		// A flex or grid box drops the spaces between split words: wrap its text in one plain box first.
+		blocks = blocks.map(function (b) {
+			if (!/flex|grid/.test(getComputedStyle(b).display)) { return b; }
+			var w = document.createElement('span');
+			while (b.firstChild) { w.appendChild(b.firstChild); }
+			b.appendChild(w);
+			return w;
+		});
 		blocks.forEach(function (b) {
 			var s = window.upwSplit(b, { type: letters ? 'chars' : 'words' });
 			out = out.concat(letters ? s.chars : s.words);
