@@ -30,8 +30,8 @@
  * Visitors: a <script type="application/json" class="upw-timelines"> on the page is read and armed on load (the
  * page-timelines module prints it on pages that have timelines). A timeline with `runsOn` (desktop / tablet / phone,
  * the Interactions breakpoints) plays only on those, and is put back or armed when the window crosses one.
- * Reduced motion shows each timeline's last moment and plays nothing (unless the engine's "Respect reduced motion"
- * setting is off). The Live Editor's Edit canvas holds them still: Kinetic Scenes drives it instead.
+ * Reduced motion plays nothing: load and in-view timelines show their last moment, scroll / hover / click ones leave
+ * the page as designed (unless the engine's "Respect reduced motion" setting is off). The Live Editor's Edit canvas holds them still: Kinetic Scenes drives it instead.
  */
 ( function () {
 	'use strict';
@@ -247,7 +247,12 @@
 		disarm( tl );
 		tl.armed = true;
 		var g = tl.trigger;
-		if ( reduced && ! editing ) { render( tl, tl.duration ); return; }
+		if ( reduced && ! editing ) {
+			// A timeline that plays by itself rests on its last moment. One the visitor drives (scroll, hover, click)
+			// stays untouched: its last moment is an in-between pose (a card pushed off the screen), not the design.
+			if ( g.type !== 'scroll' && g.type !== 'hover' && g.type !== 'click' ) { render( tl, tl.duration ); }
+			return;
+		}
 		render( tl, 0 );
 		var on = function ( el, ev, fn ) { el.addEventListener( ev, fn ); tl.off.push( function () { el.removeEventListener( ev, fn ); } ); };
 		var target = resolve( g.target ) || ( tl.tracks[ 0 ] && elOf( tl.tracks[ 0 ] ) );

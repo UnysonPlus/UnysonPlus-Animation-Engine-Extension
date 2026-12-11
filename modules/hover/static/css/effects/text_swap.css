@@ -3,6 +3,8 @@
 /* Per element (inline): a hover inside another one must not inherit its easing. */
 .sc-hover--text_swap { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--text_swap { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; }
+.sc-hover--text_swap.sc-hover--swap-part { display: block; overflow: visible; }
+.sc-hover--text_swap .sc-hover-swap-host { position: relative; overflow: hidden; }
 .sc-hover--text_swap .sc-hover-swap-a,
 .sc-hover--text_swap .sc-hover-swap-b { display: block; transition: transform var(--hover-dur, .3s) var(--hover-ease, cubic-bezier(.22, .61, .36, 1)); }
 .sc-hover--text_swap .sc-hover-swap-b { position: absolute; top: 0; left: 0; width: 100%; transform: translateY(100%); }

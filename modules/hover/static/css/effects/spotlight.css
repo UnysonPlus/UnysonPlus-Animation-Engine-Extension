@@ -1,6 +1,8 @@
 /* Animation Engine — Hover: "spotlight" effect (on-demand partial). */
 /* Spotlight — cursor-following radial glow; JS feeds --mx/--my. */
-.sc-hover--spotlight { position: relative; }
+/* The glow sits ON TOP of the content: behind it, a photo or an inner panel hides it completely. Normal
+   blending, because "screen" shows nothing on a white or light card. `isolate` keeps the layer inside. */
+.sc-hover--spotlight { position: relative; isolation: isolate; }
 .sc-hover--spotlight::before {
 	content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
 	/* NOTE: a `circle` radial-gradient may only take a length/keyword size — a
@@ -11,10 +13,9 @@
 		var(--hover-glow, #6aa6ff),
 		transparent 75%
 	);
-	opacity: 0; transition: opacity .3s ease; mix-blend-mode: screen; z-index: 0;
+	opacity: 0; transition: opacity .3s ease; z-index: 3;
 }
-.sc-hover--spotlight:is(:hover, :focus-visible)::before { opacity: .55; }
-.sc-hover--spotlight > * { position: relative; z-index: 1; }
+.sc-hover--spotlight:is(:hover, :focus-visible)::before { opacity: .6; }
 
 /* "Gradient tint" sub-style — a 2-colour gradient follows the pointer (overlay blend) instead of a glow. */
 .sc-hover--spotlight[data-hover-spot="gradient"] { overflow: hidden; }

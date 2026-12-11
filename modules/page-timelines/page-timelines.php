@@ -529,6 +529,9 @@ add_action( 'wp_head', function () {
 	if ( empty( $here['list'] ) ) {
 		return;
 	}
+	// An element moved sideways past the edge must not make the page scroll sideways (phones most of all). `clip`, not
+	// `hidden`, so sticky (pinned) elements keep working; :where() so a theme's own rule wins.
+	echo '<style id="upw-timelines-edge">:where(html,body){overflow-x:clip}</style>' . "\n";
 	$reduce = ( ! function_exists( 'upw_anim_engine_setting' ) || upw_anim_engine_setting( 'respect_reduced_motion', 'yes' ) !== 'no' );
 	$css    = upw_page_timelines_first_css( $here['list'], $reduce );
 	if ( '' === $css ) {
