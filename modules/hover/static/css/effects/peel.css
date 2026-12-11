@@ -1,10 +1,12 @@
 /* Animation Engine — Hover: "peel" — a top-right corner folds up (dog-ear) on hover. */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--peel { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--peel { position: relative; }
 .sc-hover--peel::before {
 	content: ""; position: absolute; top: 0; right: 0; z-index: 2; pointer-events: none;
 	width: 0; height: 0; border-style: solid; border-width: 0 0 0 0;
 	border-color: transparent var(--hover-peel, rgba(0, 0, 0, .22)) transparent transparent;
-	transition: border-width .25s ease;
+	transition: border-width var(--hover-dur, .25s) var(--hover-ease, ease);
 }
 .sc-hover--peel:is(:hover, :focus-visible)::before { border-width: 0 var(--hover-peel-size, 22px) var(--hover-peel-size, 22px) 0; }
 

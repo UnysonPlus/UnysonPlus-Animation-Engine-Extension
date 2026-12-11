@@ -1,9 +1,11 @@
 /* Animation Engine — Hover: "outline" effect (on-demand partial). */
 /* Outline Expand (an offset outline pops out around the box) */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--outline { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--outline {
 	outline: var(--hover-outline-w, 2px) solid var(--hover-outline, #6aa6ff);
 	outline-offset: 0; outline-color: transparent;
-	transition: outline-offset .25s ease, outline-color .25s ease;
+	transition: outline-offset var(--hover-dur, .25s) var(--hover-ease, ease), outline-color .25s ease;
 }
 .sc-hover--outline:is(:hover, :focus-visible) { outline-offset: var(--hover-outline-off, 6px); outline-color: var(--hover-outline, #6aa6ff); }
 

@@ -33,6 +33,8 @@ if ( ! function_exists( 'upw_hover_effects' ) ) :
 			'corner_brackets', 'fill_sweep', 'border_draw', 'glitch', 'text_swap',
 			'rotate', 'pulse', 'shake', 'bounce', 'grayscale', 'blur',
 			'brightness', 'bg_pan', 'outline', 'letter_spacing', 'webgl_displace',
+			'squash', 'shockwave', 'marching_ants', 'magnetic_letters', 'blob', 'cursor_trail',
+			'flashlight', 'depth_layers', 'arrow_slide', 'peel', 'goo',
 		);
 	}
 endif;

@@ -1,9 +1,11 @@
 /* Animation Engine — Hover: "image_reveal" effect (on-demand partial). */
 /* Image Reveal — pure CSS, driven by data-hover-style. */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--image_reveal { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--image_reveal { overflow: hidden; }
 .sc-hover--image_reveal img {
 	display: block;
-	transition: transform .5s cubic-bezier(.22, .61, .36, 1), filter .5s ease;
+	transition: transform var(--hover-dur, .5s) var(--hover-ease, cubic-bezier(.22, .61, .36, 1)), filter var(--hover-dur, .5s) ease;
 }
 .sc-hover--image_reveal[data-hover-style="grayscale"] img,
 .sc-hover--image_reveal[data-hover-style="zoom_gray"] img { filter: grayscale(1); }

@@ -1,10 +1,12 @@
 /* Animation Engine — Hover: "border_draw" effect (on-demand partial). */
 /* Border Draw (top+right then bottom+left strokes trace the box) */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--border_draw { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--border_draw { position: relative; }
 .sc-hover--border_draw::before,
 .sc-hover--border_draw::after {
 	content: ""; position: absolute; inset: 0; pointer-events: none;
-	transition: transform .22s ease; transition-delay: 0s;
+	transition: transform var(--hover-dur, .22s) var(--hover-ease, ease); transition-delay: 0s;
 }
 .sc-hover--border_draw::before {
 	border-top: var(--hover-line-w, 2px) solid var(--hover-line, #6aa6ff);

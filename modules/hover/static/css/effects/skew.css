@@ -1,6 +1,8 @@
 /* Animation Engine — Hover: "skew" effect (on-demand partial). */
 /* Skew */
-.sc-hover--skew { transition: transform .3s cubic-bezier(.22, .61, .36, 1); }
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--skew { --hover-ease: initial; --hover-dur: initial; }
+.sc-hover--skew { transition: transform var(--hover-dur, .3s) var(--hover-ease, cubic-bezier(.22, .61, .36, 1)); }
 .sc-hover--skew:is(:hover, :focus-visible) { transform: skewX(var(--hover-skew, -6deg)); }
 @media (prefers-reduced-motion: reduce) { .sc-hover--skew:is(:hover, :focus-visible) { transform: none; } }
 

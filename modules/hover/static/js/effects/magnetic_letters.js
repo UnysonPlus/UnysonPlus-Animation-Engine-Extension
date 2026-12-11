@@ -5,17 +5,30 @@
 		run: function (el) {
 			if (el.__upwML) { return; }
 			el.__upwML = true;
-			var text = el.textContent;
-			if (!text) { return; }
-			el.textContent = '';
-			var chars = [];
-			for (var i = 0; i < text.length; i++) {
-				var sp = document.createElement('span');
-				sp.className = 'sc-hover-ml-char';
-				sp.textContent = text[i];
-				el.appendChild(sp);
-				chars.push(sp);
-			}
+			if (!(el.textContent || '').trim()) { return; }
+			// Split each text node in place, so links, bold words and line breaks inside stay as they are.
+			// Letters sit in an unbreakable word span; the spaces between words stay plain text.
+			var nodes = [], chars = [], n;
+			var walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+			while ((n = walk.nextNode())) { if (n.nodeValue.trim() && !/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) { nodes.push(n); } }
+			nodes.forEach(function (node) {
+				var frag = document.createDocumentFragment();
+				node.nodeValue.split(/(\s+)/).forEach(function (part) {
+					if (!part) { return; }
+					if (!part.trim()) { frag.appendChild(document.createTextNode(part)); return; }
+					var word = document.createElement('span');
+					word.className = 'sc-hover-ml-word';
+					Array.from(part).forEach(function (ch) {
+						var sp = document.createElement('span');
+						sp.className = 'sc-hover-ml-char';
+						sp.textContent = ch;
+						word.appendChild(sp);
+						chars.push(sp);
+					});
+					frag.appendChild(word);
+				});
+				node.parentNode.replaceChild(frag, node);
+			});
 			var s = parseFloat(el.getAttribute('data-hover-ml-strength')) || 1;
 			var MAX = 80;
 

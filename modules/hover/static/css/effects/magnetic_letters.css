@@ -1,7 +1,12 @@
 /* Animation Engine — Hover: "magnetic_letters" — each character pulls toward the pointer (JS-driven). */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--magnetic_letters { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--magnetic_letters { display: inline-block; }
+.sc-hover--magnetic_letters .sc-hover-ml-word { display: inline-block; white-space: nowrap; }
 .sc-hover--magnetic_letters .sc-hover-ml-char {
 	display: inline-block; white-space: pre; will-change: transform;
-	transition: transform .25s cubic-bezier(.22, 1, .36, 1);
+	transition: transform var(--hover-dur, .25s) var(--hover-ease, cubic-bezier(.22, 1, .36, 1));
 }
+/* Following the pointer stays quick; the chosen easing plays on the way back. */
+.sc-hover--magnetic_letters:hover .sc-hover-ml-char { transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
 @media (prefers-reduced-motion: reduce) { .sc-hover--magnetic_letters .sc-hover-ml-char { transition: none; } }

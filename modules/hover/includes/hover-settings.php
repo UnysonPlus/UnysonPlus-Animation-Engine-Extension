@@ -423,6 +423,19 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 					'whole' => __( 'Whole element', 'fw' ),
 				),
 			),
+			'easing'   => array(
+				'type'  => 'easing-picker',
+				'label' => __( 'Easing', 'fw' ),
+				'desc'  => __( 'How the movement feels. Pick a Spring for a natural bounce. Default keeps each effect as it is. Works on the effects that move, grow or slide; Tilt, Magnetic and Depth Layers spring back when the pointer leaves.', 'fw' ),
+				'value' => 'default',
+			),
+			'duration' => array(
+				'type'       => 'slider',
+				'label'      => __( 'Duration (s)', 'fw' ),
+				'desc'       => __( 'How long the movement takes. 0 = automatic (a spring gets the time it needs to settle).', 'fw' ),
+				'value'      => 0,
+				'properties' => array( 'min' => 0, 'max' => 2, 'step' => 0.05 ),
+			),
 		),
 	);
 

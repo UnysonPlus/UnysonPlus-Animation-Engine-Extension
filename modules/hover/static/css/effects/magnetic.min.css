@@ -1,1 +1,1 @@
-.sc-hover--magnetic{transition:transform .25s cubic-bezier(.22,.61,.36,1);will-change:transform}@media (prefers-reduced-motion:reduce){.sc-hover--magnetic{transition:none}}
+.sc-hover--magnetic{--hover-ease:initial;--hover-dur:initial;transition:transform var(--hover-dur,.25s) var(--hover-ease,cubic-bezier(.22,.61,.36,1));will-change:transform}.sc-hover--magnetic:hover{transition:transform .25s cubic-bezier(.22,.61,.36,1)}@media (prefers-reduced-motion:reduce){.sc-hover--magnetic{transition:none}}

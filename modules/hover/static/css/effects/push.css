@@ -1,6 +1,8 @@
 /* Animation Engine — Hover: "push" effect (on-demand partial). */
 /* Push (press-in) */
-.sc-hover--push { transition: transform .18s ease; }
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--push { --hover-ease: initial; --hover-dur: initial; }
+.sc-hover--push { transition: transform var(--hover-dur, .18s) var(--hover-ease, ease); }
 .sc-hover--push:is(:hover, :focus-visible) { transform: translateY(var(--hover-push, 5px)); }
 .sc-hover--push:active { transform: translateY(calc(var(--hover-push, 5px) * 1.4)); }
 @media (prefers-reduced-motion: reduce) { .sc-hover--push:is(:hover, :focus-visible) { transform: none; } }

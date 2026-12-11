@@ -1,6 +1,8 @@
 /* Animation Engine — Hover: "letter_spacing" effect (on-demand partial). */
 /* Letter Spacing (text tracking expands on hover) */
-.sc-hover--letter_spacing { transition: letter-spacing .3s ease; }
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--letter_spacing { --hover-ease: initial; --hover-dur: initial; }
+.sc-hover--letter_spacing { transition: letter-spacing var(--hover-dur, .3s) var(--hover-ease, ease); }
 .sc-hover--letter_spacing:is(:hover, :focus-visible) { letter-spacing: var(--hover-letter, 3px); }
 
 @media (prefers-reduced-motion: reduce) {

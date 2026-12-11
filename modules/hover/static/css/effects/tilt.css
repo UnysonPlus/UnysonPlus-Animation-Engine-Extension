@@ -1,8 +1,12 @@
 /* Animation Engine — Hover: "tilt" effect (on-demand partial). */
 /* 3D Tilt — JS sets rotateX/Y; the glare span is added by JS when enabled. */
-.sc-hover--tilt { transition: transform .25s cubic-bezier(.22, .61, .36, 1); will-change: transform; }
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--tilt { --hover-ease: initial; --hover-dur: initial; }
+.sc-hover--tilt { transition: transform var(--hover-dur, .25s) var(--hover-ease, cubic-bezier(.22, .61, .36, 1)); will-change: transform; }
 .sc-hover-glare {
 	position: absolute; inset: 0; pointer-events: none; opacity: 0;
 	transition: opacity .3s ease; mix-blend-mode: overlay; border-radius: inherit; z-index: 2;
 }
+/* Following the pointer stays quick; the chosen easing plays on the way back. */
+.sc-hover--tilt:hover { transition: transform .25s cubic-bezier(.22, .61, .36, 1); }
 @media (prefers-reduced-motion: reduce) { .sc-hover--tilt { transition: none; } }

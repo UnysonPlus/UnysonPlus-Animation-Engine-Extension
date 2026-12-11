@@ -22,7 +22,7 @@
  * ------------------------------------------------------------------ */
 if ( ! function_exists( 'upw_hover_apply_instances' ) ) :
 /** Applies hover effect instances onto a wrapper's attr array, adding classes, data-hover-* attrs, CSS vars, and asset records. */
-function upw_hover_apply_instances( $attr, $instances ) {
+function upw_hover_apply_instances( $attr, $instances, $feel = '' ) {
 	// Append a CSS custom-property string to whatever style is already on the attr.
 	$add_style = function ( $css ) use ( &$attr ) {
 		$existing      = isset( $attr['style'] ) ? rtrim( (string) $attr['style'], '; ' ) . '; ' : '';
@@ -170,7 +170,7 @@ function upw_hover_apply_instances( $attr, $instances ) {
 
 		case 'fill_sweep':
 			$fc  = upw_hover_color( $o['fill_color'] ?? '' );
-			$dir = in_array( ( $o['direction'] ?? 'left' ), array( 'left', 'right', 'up', 'center', 'diagonal' ), true ) ? $o['direction'] : 'left';
+			$dir = in_array( ( $o['direction'] ?? 'left' ), array( 'left', 'right', 'up', 'center', 'diagonal' ), true ) ? ( $o['direction'] ?? 'left' ) : 'left';
 			$attr['data-hover-fill'] = esc_attr( $dir );
 			$add_style( '--hover-fill:' . ( $fc !== '' ? $fc : '#2f74e6' ) . ';' );
 			break;
@@ -329,6 +329,10 @@ function upw_hover_apply_instances( $attr, $instances ) {
 	}
 	}
 
+	if ( $feel !== '' ) {
+		$add_style( $feel );
+	}
+
 	$cls                = isset( $attr['class'] ) ? trim( (string) $attr['class'] ) : '';
 	$attr['class']      = esc_attr( trim( $cls . ' ' . implode( ' ', array_values( array_unique( $classes ) ) ) ) );
 	$attr['data-hover'] = esc_attr( implode( ' ', $effects ) );
@@ -360,6 +364,27 @@ function upw_hover_scope( $atts ) {
 }
 endif;
 
+if ( ! function_exists( 'upw_hover_feel_css' ) ) :
+/** The element's Easing / Duration as CSS custom properties ('' = both left on default). */
+function upw_hover_feel_css( $atts ) {
+	$raw  = isset( $atts['interaction_scope'] ) && is_array( $atts['interaction_scope'] ) ? $atts['interaction_scope'] : array();
+	$ease = function_exists( 'sc_easing_css' ) ? sc_easing_css( isset( $raw['easing'] ) && is_scalar( $raw['easing'] ) ? (string) $raw['easing'] : '' ) : '';
+	if ( $ease !== '' && ! preg_match( '/^[a-zA-Z0-9\.,\-\(\)\s%]+$/', $ease ) ) {
+		$ease = '';
+	}
+	$dur = isset( $raw['duration'] ) && is_numeric( $raw['duration'] ) ? max( 0, min( 5, (float) $raw['duration'] ) ) : 0;
+	// A sampled curve (spring, elastic, bounce) needs time to settle: squeezed into a quarter second it
+	// reads as a twitch.
+	if ( ! $dur && strpos( $ease, 'linear(' ) === 0 ) {
+		$dur = 0.8;
+	}
+	$css = '';
+	if ( $ease !== '' ) { $css .= '--hover-ease:' . $ease . ';'; }
+	if ( $dur ) { $css .= '--hover-dur:' . rtrim( rtrim( number_format( $dur, 2, '.', '' ), '0' ), '.' ) . 's;'; }
+	return $css;
+}
+endif;
+
 if ( ! function_exists( 'upw_hover_collection_item_attr' ) ) :
 /** Builds the hover-effect attr array for a single collection item, or empty if hover is disabled or has no instances. */
 function upw_hover_collection_item_attr( $atts ) {
@@ -370,7 +395,7 @@ function upw_hover_collection_item_attr( $atts ) {
 	if ( empty( $instances ) ) {
 		return array();
 	}
-	return upw_hover_apply_instances( array(), $instances );
+	return upw_hover_apply_instances( array(), $instances, upw_hover_feel_css( $atts ) );
 }
 endif;
 
@@ -401,7 +426,7 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 			return $attr;
 		}
 	}
-	return upw_hover_apply_instances( $attr, $instances );
+	return upw_hover_apply_instances( $attr, $instances, upw_hover_feel_css( $atts ) );
 }, 21, 2 );
 
 /* ------------------------------------------------------------------ *

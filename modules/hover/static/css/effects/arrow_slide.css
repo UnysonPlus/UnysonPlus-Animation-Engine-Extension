@@ -1,10 +1,12 @@
 /* Animation Engine — Hover: "arrow_slide" — a CTA arrow slides + fades in on hover. */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--arrow_slide { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--arrow_slide { position: relative; }
 .sc-hover--arrow_slide::after {
 	content: "\2192"; display: inline-block; margin-left: .1em; width: 0;
 	color: var(--hover-arrow, currentColor);
 	opacity: 0; transform: translateX(-.5em);
-	transition: opacity .25s ease, transform .25s ease, margin-left .25s ease, width .25s ease;
+	transition: opacity .25s ease, transform var(--hover-dur, .25s) var(--hover-ease, ease), margin-left .25s ease, width .25s ease;
 }
 .sc-hover--arrow_slide:is(:hover, :focus-visible)::after { opacity: 1; transform: translateX(0); margin-left: .5em; width: auto; }
 @media (prefers-reduced-motion: reduce) { .sc-hover--arrow_slide::after { transition: opacity .2s ease; } }

@@ -1,9 +1,11 @@
 /* Animation Engine — Hover: "fill_sweep" effect (on-demand partial). */
 /* Fill Sweep (a color wipes across the element) */
+/* Per element (inline): a hover inside another one must not inherit its easing. */
+.sc-hover--fill_sweep { --hover-ease: initial; --hover-dur: initial; }
 .sc-hover--fill_sweep { position: relative; z-index: 0; overflow: hidden; }
 .sc-hover--fill_sweep::before {
 	content: ""; position: absolute; inset: 0; z-index: -1; background: var(--hover-fill, #2f74e6);
-	transform: scaleX(0); transform-origin: left center; transition: transform .35s cubic-bezier(.22, .61, .36, 1); pointer-events: none;
+	transform: scaleX(0); transform-origin: left center; transition: transform var(--hover-dur, .35s) var(--hover-ease, cubic-bezier(.22, .61, .36, 1)); pointer-events: none;
 }
 .sc-hover--fill_sweep[data-hover-fill="right"]::before { transform-origin: right center; }
 .sc-hover--fill_sweep[data-hover-fill="up"]::before { transform: scaleY(0); transform-origin: bottom center; }
