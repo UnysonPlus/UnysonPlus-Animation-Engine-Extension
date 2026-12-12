@@ -1,0 +1,90 @@
+/* Animation Engine — Image Trail. The runtime places and animates the pictures; this is layout only. */
+.sc-itrail {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: var(--itrail-h, 520px);
+	overflow: hidden;
+	isolation: isolate;
+}
+.sc-itrail__layer {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	opacity: var(--itrail-o, 1);
+	pointer-events: none;
+}
+.sc-itrail .sc-itrail__text {
+	position: relative;
+	z-index: 1;
+	margin: 0;
+	padding: 0 5%;
+	text-align: center;
+	color: var(--itrail-ink, currentColor);
+}
+.sc-itrail--front .sc-itrail__layer {
+	z-index: 2;
+}
+.sc-itrail__pic {
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: block;
+	width: var(--itrail-w, 200px);
+	max-width: none;
+	height: auto;
+	border-radius: var(--itrail-r, 10px);
+	opacity: 0;
+}
+.sc-itrail--square .sc-itrail__pic,
+.sc-itrail--circle .sc-itrail__pic,
+.sc-itrail__pic--card {
+	aspect-ratio: 1;
+	object-fit: cover;
+}
+.sc-itrail--portrait .sc-itrail__pic {
+	aspect-ratio: 3 / 4;
+	object-fit: cover;
+}
+.sc-itrail--landscape .sc-itrail__pic {
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+}
+.sc-itrail--circle .sc-itrail__pic {
+	border-radius: 50%;
+}
+.sc-itrail--shadow .sc-itrail__pic {
+	box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
+}
+@media (max-width: 767px) {
+	.sc-itrail {
+		height: min(var(--itrail-h, 520px), 120vw);
+	}
+	.sc-itrail__pic {
+		width: min(var(--itrail-w, 200px), 34vw);
+	}
+}
+/* The whole section: the runtime makes this a direct child of the <section>. */
+.sc-itrail-host {
+	position: relative;
+}
+.sc-itrail-host > .fw-container,
+.sc-itrail-host > .fw-container-fluid {
+	position: relative;
+	z-index: 1;
+}
+.sc-itrail.sc-itrail--section {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	width: auto !important;
+	height: auto !important;
+	margin: 0 !important;
+	pointer-events: none;
+}
+.sc-itrail.sc-itrail--section.sc-itrail--front {
+	z-index: 2;
+}
