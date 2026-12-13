@@ -31,6 +31,23 @@ if ( ! function_exists( 'sc_webgl_object_render' ) ) {
 			$preset_opts['imageUrl'] = ! empty( $preset_opts['image']['url'] ) ? esc_url_raw( $preset_opts['image']['url'] ) : '';
 		}
 
+		// Image effects (Fluid / Ripple / Halftone image): a picture and/or a video. The picture's alt text
+		// labels the element, and the picture doubles as the still fallback (no WebGL) when no poster is set.
+		$fx_alt  = '';
+		$fx_img  = '';
+		$is_fx   = in_array( $preset, array( 'image_fluid', 'image_ripple', 'image_halftone' ), true );
+		if ( $is_fx ) {
+			$img = isset( $preset_opts['image'] ) && is_array( $preset_opts['image'] ) ? $preset_opts['image'] : array();
+			$vid = isset( $preset_opts['video'] ) && is_array( $preset_opts['video'] ) ? $preset_opts['video'] : array();
+			$fx_img = ! empty( $img['url'] ) ? esc_url_raw( $img['url'] ) : '';
+			$preset_opts['imageUrl'] = $fx_img;
+			$preset_opts['videoUrl'] = ! empty( $vid['url'] ) ? esc_url_raw( $vid['url'] ) : '';
+			if ( ! empty( $img['attachment_id'] ) ) {
+				$fx_alt = trim( (string) get_post_meta( (int) $img['attachment_id'], '_wp_attachment_image_alt', true ) );
+			}
+			unset( $preset_opts['image'], $preset_opts['video'] );
+		}
+
 		// Image Transition shader + Image Tunnel scene: resolve the multi-upload list to a plain array of
 		// URLs the JS loads (cross-fades, or lines the tunnel).
 		if ( in_array( $preset, array( 'image_transition', 'image_tunnel', 'gallery_dolly', 'product_orbit' ), true ) && isset( $preset_opts['images'] ) && is_array( $preset_opts['images'] ) ) {
@@ -78,6 +95,9 @@ if ( ! function_exists( 'sc_webgl_object_render' ) ) {
 
 		$poster     = sc_get( 'poster', $atts, array() );
 		$poster_url = ( is_array( $poster ) && ! empty( $poster['url'] ) ) ? $poster['url'] : '';
+		if ( $poster_url === '' && $is_fx && $fx_img !== '' ) {
+			$poster_url = $fx_img;
+		}
 
 		// Height lives under the inline placement. In background mode it's unused —
 		// the parent Section's Min Height sizes the canvas.
@@ -118,6 +138,10 @@ if ( ! function_exists( 'sc_webgl_object_render' ) ) {
 			$attr['data-webgl-bg'] = '1';
 		}
 		$attr['data-config'] = wp_json_encode( $config );
+		if ( $is_fx && $fx_alt !== '' ) {
+			$attr['role']       = 'img';
+			$attr['aria-label'] = $fx_alt;
+		}
 
 		$html  = '<div ' . fw_attr_to_html( $attr ) . '>';
 		$html .= '<div class="fw-webgl__canvas" aria-hidden="true"></div>';

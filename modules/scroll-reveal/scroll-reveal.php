@@ -12,9 +12,18 @@
  * Canvas 2D partial. Assets load only on pages that use it. Global on/off: Theme Settings →
  * Site-wide UX → Animation Engine … Effects.
  *
+ * 1.5.81 (roadmap 12f) made it the engine's one reveal system: edge reveals (scan / cloud / soft: a
+ * moving edge texture drawn with two CSS mask layers by the shared runtime, any direction), a
+ * pointer reveal (a circle around the pointer), and "Follow the scroll" (Play = scroll) for the
+ * clip wipes and edge reveals. All of it lives in static/js/scroll-reveal.js.
+ *
  * Saved value shape (multi-picker, picker id `mode`):
  *   clip:     [ 'mode' => 'left', 'left' => [ 'duration', 'delay', 'easing', 'replay' ] ]
  *   pixelate: [ 'mode' => 'pixelate', 'pixelate' => [ 'coarseness', 'steps', 'speed', 'replay' ] ]
+ *   edge:     [ 'mode' => 'scan', 'scan' => [ 'direction', 'play', 'duration', 'delay', 'easing', 'replay', 'band', 'pixel', 'line' ] ]
+ *             (cloud / soft carry 'edge' instead of band / pixel / line)
+ *   pointer:  [ 'mode' => 'pointer', 'pointer' => [ 'radius', 'soft', 'follow', 'leave', 'touch' ] ]
+ *   clip wipes also carry 'play' => 'view' | 'scroll' (not blinds / bars)
  *
  * This file is a thin loader — the module is split into includes/ for maintainability
  * (see modules/AGENTS.md, "Splitting a large module"):

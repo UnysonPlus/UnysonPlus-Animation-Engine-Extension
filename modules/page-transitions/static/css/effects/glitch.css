@@ -1,8 +1,35 @@
-/* Animation Engine — Page transition "glitch". */
+/* Animation Engine — Page transition "glitch".
+ * The overlay is one solid panel, so a small sideways jitter of the whole panel reads as a flat fill.
+ * The glitch is drawn as torn horizontal slices instead: the panel is cut to bands (clip-path) that
+ * jump sideways in steps, with an offset magenta slice on top. */
 [data-pt-type="glitch"] .upw-pt__p2 { display: block; inset: 0; background: #ff00e6; mix-blend-mode: screen; opacity: 0; }
 [data-pt-type="glitch"] .upw-pt__p1 { opacity: 0; animation: pt-glitch-in var(--pt-dur, .6s) steps(1) backwards; }
 [data-pt-type="glitch"] .upw-pt__p2 { animation: pt-glitch-g var(--pt-dur, .6s) steps(1) backwards; }
 .is-exiting[data-pt-type="glitch"] .upw-pt__p1 { animation: pt-glitch-out var(--pt-dur, .6s) steps(1) forwards; }
-@keyframes pt-glitch-in { 0% { opacity: 1; transform: translateX(0); } 20% { opacity: 1; transform: translateX(-6px); } 40% { opacity: .8; transform: translateX(5px); } 60% { opacity: .6; } 80% { opacity: .3; transform: translateX(-3px); } 100% { opacity: 0; } }
-@keyframes pt-glitch-g { 0%, 100% { opacity: 0; } 25% { opacity: .5; transform: translateX(8px); } 55% { opacity: .35; transform: translateX(-6px); } }
-@keyframes pt-glitch-out { 0% { opacity: 0; } 40% { opacity: .4; transform: translateX(6px); } 70% { opacity: .8; transform: translateX(-5px); } 100% { opacity: 1; transform: translateX(0); } }
+.is-exiting[data-pt-type="glitch"] .upw-pt__p2 { animation: pt-glitch-g var(--pt-dur, .6s) steps(1) forwards; }
+@keyframes pt-glitch-in {
+	0% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+	14% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 22%, 0 22%, 0 34%, 100% 34%, 100% 61%, 0 61%, 0 78%, 100% 78%, 100% 100%, 0 100%); transform: translateX(-7vw); }
+	28% { opacity: 1; clip-path: polygon(0 8%, 100% 8%, 100% 30%, 0 30%, 0 47%, 100% 47%, 100% 55%, 0 55%, 0 72%, 100% 72%, 100% 93%, 0 93%); transform: translateX(6vw); }
+	44% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 12%, 0 12%, 0 40%, 100% 40%, 100% 52%, 0 52%, 0 86%, 100% 86%, 100% 90%, 0 90%); transform: translateX(-4vw); }
+	60% { opacity: 1; clip-path: polygon(0 18%, 100% 18%, 100% 24%, 0 24%, 0 63%, 100% 63%, 100% 75%, 0 75%); transform: translateX(9vw); }
+	78% { opacity: 1; clip-path: polygon(0 44%, 100% 44%, 100% 49%, 0 49%, 0 81%, 100% 81%, 100% 84%, 0 84%); transform: translateX(-5vw); }
+	100% { opacity: 0; clip-path: inset(50% 0 50% 0); transform: none; }
+}
+@keyframes pt-glitch-out {
+	0% { opacity: 0; clip-path: inset(50% 0 50% 0); transform: none; }
+	20% { opacity: 1; clip-path: polygon(0 44%, 100% 44%, 100% 49%, 0 49%, 0 81%, 100% 81%, 100% 84%, 0 84%); transform: translateX(5vw); }
+	38% { opacity: 1; clip-path: polygon(0 18%, 100% 18%, 100% 24%, 0 24%, 0 63%, 100% 63%, 100% 75%, 0 75%); transform: translateX(-9vw); }
+	56% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 12%, 0 12%, 0 40%, 100% 40%, 100% 52%, 0 52%, 0 86%, 100% 86%, 100% 90%, 0 90%); transform: translateX(4vw); }
+	72% { opacity: 1; clip-path: polygon(0 8%, 100% 8%, 100% 30%, 0 30%, 0 47%, 100% 47%, 100% 55%, 0 55%, 0 72%, 100% 72%, 100% 93%, 0 93%); transform: translateX(-6vw); }
+	86% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 22%, 0 22%, 0 34%, 100% 34%, 100% 61%, 0 61%, 0 78%, 100% 78%, 100% 100%, 0 100%); transform: translateX(7vw); }
+	100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+}
+@keyframes pt-glitch-g {
+	0%, 100% { opacity: 0; }
+	18% { opacity: .55; clip-path: inset(14% 0 74% 0); transform: translateX(10vw); }
+	36% { opacity: .45; clip-path: inset(58% 0 30% 0); transform: translateX(-8vw); }
+	54% { opacity: .55; clip-path: inset(30% 0 62% 0); transform: translateX(6vw); }
+	72% { opacity: .4; clip-path: inset(80% 0 8% 0); transform: translateX(-10vw); }
+}
+@media (prefers-reduced-motion: reduce) { [data-pt-type="glitch"] .upw-pt__p2 { display: none; } }

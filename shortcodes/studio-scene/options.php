@@ -78,6 +78,26 @@ $options = array(
 				'near' => __( 'When the scene comes near the screen', 'fw' ),
 				'page' => __( 'With the page', 'fw' ),
 			), __( 'Near the screen: the scene’s pictures and video clips download only when a visitor scrolls within about one screen of it, so a scene further down the page costs nothing for visitors who never reach it. The scene keeps its size from the start, so nothing on the page moves.', 'fw' ) ),
+			'start_loading' => $sel( __( 'The animation loads', 'fw' ), 'page', array(
+				'page'  => __( 'With the page', 'fw' ),
+				'after' => __( 'After the page has finished loading', 'fw' ),
+			), __( 'After the page has finished loading: the page appears and can be used first, and the animation player is fetched and started a moment later, when the browser is idle and the scene is within a screen of the window (a scene further down waits until a visitor scrolls near it). Use it for a scene at the top of a page, and for the other scenes on that page so none of them loads the player early, where the player otherwise competes with the page itself (it is the slowest part of a page on a phone). The still picture below shows until then.', 'fw' ) ),
+			'on_phones' => $sel( __( 'On phones', 'fw' ), 'play', array(
+				'play'  => __( 'Play the animation', 'fw' ),
+				'still' => __( 'Show the still picture only', 'fw' ),
+			), __( 'Show the still picture only: on phones (screens narrower than the scene’s second layout, or 767 pixels for a scene with one layout) the animation is not loaded at all and the still picture below takes its place, with the scene’s links still clickable where its buttons are drawn. Larger screens play it as set above.', 'fw' ) ),
+			'still_image' => array(
+				'type'        => 'upload',
+				'label'       => __( 'Still picture', 'fw' ),
+				'desc'        => __( 'A picture of the scene at its still frame (the scene’s Poster time; Cover image in the Studio’s Export › Video saves one), shown until the animation starts, and instead of it on phones when set above. Same shape as the scene’s widest layout. The scene’s links are laid over it where its buttons are. Without one, the space shows the scene’s background colour.', 'fw' ),
+				'images_only' => true,
+			),
+			'still_image_phone' => array(
+				'type'        => 'upload',
+				'label'       => __( 'Still picture for phones', 'fw' ),
+				'desc'        => __( 'Optional: the same frame in the scene’s phone layout and shape, used on phones (as above) instead of the one above. Leave empty to use the one above everywhere.', 'fw' ),
+				'images_only' => true,
+			),
 		),
 	),
 

@@ -1,5 +1,7 @@
-/* Animation Engine — Page transition "ripple". */
-[data-pt-type="ripple"] .upw-pt__p1 { clip-path: circle(0% at var(--px, 50%) var(--py, 50%)); animation: pt-ripple-in var(--pt-dur, .6s) ease backwards; }
-.is-exiting[data-pt-type="ripple"] .upw-pt__p1 { animation: pt-ripple-out var(--pt-dur, .6s) ease forwards; }
-@keyframes pt-ripple-in { from { clip-path: circle(160% at 50% 50%); } }
-@keyframes pt-ripple-out { from { clip-path: circle(0% at var(--px, 50%) var(--py, 50%)); } to { clip-path: circle(160% at var(--px, 50%) var(--py, 50%)); } }
+/* Animation Engine — Page transition "ripple".
+ * circle() percentages are of the viewport diagonal / sqrt(2): ~72% covers it from the centre and
+ * ~142% from a corner, so larger radii only spent most of the duration off-screen. */
+[data-pt-type="ripple"] .upw-pt__p1 { clip-path: circle(0% at var(--px, 50%) var(--py, 50%)); animation: pt-ripple-in var(--pt-dur, .6s) cubic-bezier(.45,0,.55,1) backwards; }
+.is-exiting[data-pt-type="ripple"] .upw-pt__p1 { animation: pt-ripple-out var(--pt-dur, .6s) cubic-bezier(.45,0,.55,1) forwards; }
+@keyframes pt-ripple-in { from { clip-path: circle(74% at 50% 50%); } }
+@keyframes pt-ripple-out { from { clip-path: circle(0% at var(--px, 50%) var(--py, 50%)); } to { clip-path: circle(145% at var(--px, 50%) var(--py, 50%)); } }

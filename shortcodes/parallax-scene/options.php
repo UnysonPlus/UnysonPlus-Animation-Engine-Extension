@@ -101,6 +101,8 @@ $options = array(
 				'scroll' => __( 'Scroll', 'fw' ), 'pointer' => __( 'Pointer', 'fw' ), 'both' => __( 'Scroll + Pointer', 'fw' ), 'none' => __( 'None (static)', 'fw' ) ) ),
 			'intensity'      => $sld( __( 'Intensity (px)', 'fw' ), 60, 0, 240, 5, __( 'How far the deepest layers travel at full scroll / pointer.', 'fw' ) ),
 			'pass_clicks'    => $sw( __( 'Let clicks pass through', 'fw' ), 'yes', __( 'Recommended when the scene sits behind content.', 'fw' ) ),
+			// Hidden: gives the element its id, so the Live Editor can select and edit it in the canvas.
+			'unique_id'      => array( 'type' => 'unique' ),
 		),
 	),
 );

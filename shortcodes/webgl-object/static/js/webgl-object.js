@@ -48,8 +48,17 @@
 		'uniform float uScroll; uniform vec3 uColorA; uniform vec3 uColorB;',
 		'uniform float uP1; uniform float uP2; uniform float uP3;',
 		'uniform sampler2D uTexture; uniform float uHasTex;',
-		'uniform sampler2D uTexB; uniform float uProgress;'
+		'uniform sampler2D uTexB; uniform float uProgress;',
+		// uPoint: the pointer in uv (0..1, y up), quick to follow; uPointerOn eases to 1 while it moves over the element.
+		'uniform vec2 uPoint; uniform float uPointerOn; uniform float uTexAspect;'
 	].join('\n');
+
+	// Image effects: map the canvas uv onto the picture like CSS object-fit: cover.
+	var COVER = 'vec2 coverUV(vec2 uv){float ra=uResolution.x/uResolution.y;float ta=max(uTexAspect,0.01);' +
+		'vec2 sc=ra>ta?vec2(1.0,ta/ra):vec2(ra/ta,1.0);return (uv-0.5)*sc+0.5;}' +
+		'vec3 pic(vec2 uv){return uHasTex>0.5?texture2D(uTexture,coverUV(uv)).rgb:mix(uColorA,uColorB,uv.y);}';
+	var FBM4 = 'float fbm4(vec3 q){float f=0.0,a=0.5;for(int i=0;i<4;i++){f+=a*snoise(q);q*=2.02;a*=0.5;}return f;}';
+	var DROPS = 12; // Ripple image: how many rings can run at once.
 
 	var FBM = 'float fbm(vec3 q){float f=0.0,a=0.5;for(int i=0;i<5;i++){f+=a*snoise(q);q*=2.0;a*=0.5;}return f;}';
 
@@ -106,8 +115,108 @@
 				'float wob=sin(p.y*18.0+pr*6.2831)*0.06*str;float x=p.x+wob;' +
 				'float m=smoothstep(x-0.08,x+0.08,pr*1.16-0.08);' +
 				'col=mix(texture2D(uTexture,p).rgb,texture2D(uTexB,p).rgb,m);' +
-			'}gl_FragColor=vec4(col,1.0);}'
+			'}gl_FragColor=vec4(col,1.0);}',
+
+		// Pixel Grid Glow: a grid of square pixels; slow waves of light roll across it, a few pixels twinkle, and the
+		// pointer lights the pixels around it. uP1 pixel size (px), uP2 glow, uP3 speed.
+		pixel_glow: SIMPLEX +
+			'void main(){float ar=uResolution.x/uResolution.y;float cs=max(uP1,4.0);vec2 fc=vUv*uResolution;' +
+			'vec2 cell=floor(fc/cs);vec2 f=fract(fc/cs)-0.5;float sq=max(abs(f.x),abs(f.y));' +
+			'float body=1.0-smoothstep(0.36,0.42,sq);float t=uTime*(0.1+uP3*0.8);' +
+			'vec2 cc=(cell+0.5)*cs/uResolution;' +
+			'float n=snoise(vec3(cc*vec2(ar,1.0)*2.2,t*0.6))*0.5+0.5;float wave=pow(n,3.0);' +
+			'float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);' +
+			'float tw=pow(max(0.0,sin(t*3.0+h*62.83)),14.0)*step(0.86,h);' +
+			'vec2 d=(cc-uPoint)*vec2(ar,1.0);float halo=exp(-dot(d,d)*22.0)*uPointerOn;' +
+			'float lit=clamp(wave*0.95+tw+halo,0.0,1.0)*uP2*1.4;' +
+			'vec3 col=mix(uColorA*0.16,uColorB,clamp(lit,0.0,1.0))*body;' +
+			'col+=uColorB*exp(-sq*sq*10.0)*lit*0.3;' +
+			'gl_FragColor=vec4(col,1.0);}',
+
+		// Black Hole: a dark core with a glowing, spinning disc of gas (tilted, brighter on the side that turns toward
+		// you), a thin photon ring, and the stars behind it bent around the edge. uP1 size, uP2 spin, uP3 disc glow.
+		black_hole: SIMPLEX +
+			'void main(){float ar=uResolution.x/uResolution.y;vec2 p=(vUv-0.5)*vec2(ar,1.0);' +
+			'p-=(uPoint-0.5)*vec2(ar,1.0)*0.05*uPointerOn;' +
+			'float r=length(p);float rs=uP1;vec2 dir=p/max(r,1e-4);' +
+			'vec2 q=p-dir*(rs*rs*1.7/max(r,1e-4));' +
+			'vec2 sg=q*34.0;vec2 si=floor(sg);vec2 sf=fract(sg)-0.5;' +
+			'float h=fract(sin(dot(si,vec2(127.1,311.7)))*43758.5453);' +
+			'vec2 so=vec2(fract(h*13.1),fract(h*7.7))-0.5;' +
+			'float star=step(0.93,h)*smoothstep(0.1,0.0,length(sf-so*0.6))*(0.6+0.4*sin(uTime*1.7+h*40.0));' +
+			'vec3 col=vec3(star)+mix(uColorA,uColorB,0.6)*0.07*(snoise(vec3(q*1.6,uTime*0.02))*0.5+0.5);' +
+			'float t=uTime*(0.15+uP2*1.4);' +
+			'vec2 dp=vec2(p.x,p.y*3.2);float dr=length(dp);float ang=atan(dp.y,dp.x);' +
+			'float a2=ang+t*rs/max(dr,1e-3)*2.0;' +
+			'float streak=snoise(vec3(cos(a2)*3.0,sin(a2)*3.0,dr*16.0))*0.5+0.5;' +
+			'float ring=smoothstep(rs*1.1,rs*1.45,dr)*(1.0-smoothstep(rs*1.9,rs*4.4,dr));' +
+			'vec3 disc=mix(uColorB,mix(uColorA,vec3(1.0),0.35),smoothstep(rs*3.6,rs*1.2,dr))*(0.35+1.3*streak);' +
+			'disc*=0.55+0.9*(0.5+0.5*cos(ang));' +
+			'float hz=smoothstep(rs*0.97,rs*1.03,r);' +
+			'float b2=atan(p.y,p.x)+t*0.8;float back=snoise(vec3(cos(b2)*2.0,sin(b2)*2.0,r*10.0))*0.5+0.5;' +
+			'float arc=exp(-pow((r-rs*1.32)/(rs*0.2),2.0))*(0.4+0.8*back);' +
+			'col+=mix(uColorA,uColorB,0.3)*arc*uP3*0.8;' +
+			'col+=mix(uColorA,vec3(1.0),0.6)*exp(-pow((r-rs*1.06)/(rs*0.035),2.0))*uP3;' +
+			'col*=hz;' +
+			'col+=disc*ring*uP3*1.5*(p.y<0.0?1.0:hz);' +
+			'col=1.0-exp(-col*1.4);gl_FragColor=vec4(col,1.0);}',
+
+		// Clouds: three layers of soft clouds drifting across a sky, the near ones faster (a little parallax with the
+		// pointer). Colour A is the sky, Colour B tints the shadowed undersides. uP1 cover, uP2 drift, uP3 softness.
+		clouds: SIMPLEX + FBM4 +
+			'void main(){float ar=uResolution.x/uResolution.y;vec2 p=vUv;vec2 q=vec2(p.x*ar,p.y);' +
+			'float t=uTime*(0.015+uP2*0.1);vec2 m=(uPoint-0.5)*0.06*uPointerOn;' +
+			'vec3 col=mix(mix(uColorA,vec3(1.0),0.5),uColorA,smoothstep(0.0,1.0,p.y));' +
+			'float th=0.7-uP1*0.4;float soft=0.06+uP3*0.3;' +
+			'for(int i=0;i<3;i++){float fi=float(i);float sc=1.3+fi*0.8;' +
+			'vec2 uv=q*sc+vec2(t*(1.0+fi*0.9),0.0)+m*(1.0+fi*1.5)+fi*7.3;' +
+			'float n=fbm4(vec3(uv,t*0.4+fi*3.0))*0.5+0.5;n+=(p.y-0.5)*0.12;' +
+			'float d=smoothstep(th,th+soft,n);' +
+			'float core=smoothstep(th+soft*0.6,th+soft+0.3,n);' +
+			'vec3 cc=mix(vec3(1.0),mix(uColorB,vec3(0.78),0.45),core*0.75);' +
+			'col=mix(col,cc*(0.9+fi*0.05),d*(0.6+fi*0.18));}' +
+			'gl_FragColor=vec4(col,1.0);}',
+
+		// Fluid image: the picture is pushed around by a velocity field (uField, drawn by the pointer, see makeFluid).
+		// uP1 strength.
+		image_fluid: COVER +
+			'uniform sampler2D uField;' +
+			'void main(){vec2 v=(texture2D(uField,vUv).xy-0.5)*4.0;vec2 off=v*0.11*uP1;' +
+			'float a=length(off);vec2 uv=vUv-off;' +
+			'vec3 col=vec3(pic(uv+off*0.12).r,pic(uv).g,pic(uv-off*0.12).b);' +
+			'col+=a*0.25;gl_FragColor=vec4(col,1.0);}',
+
+		// Ripple image: up to DROPS rings (uDrops: x, y, start time, amplitude) push the pixels outward as they spread.
+		// uP1 strength, uP2 ring size, uP3 speed.
+		image_ripple: COVER +
+			'uniform vec4 uDrops[' + DROPS + '];' +
+			'void main(){float ar=uResolution.x/uResolution.y;vec2 off=vec2(0.0);float shade=0.0;' +
+			'float wl=0.025+uP2*0.06;float sp=0.18+uP3*0.4;' +
+			'for(int i=0;i<' + DROPS + ';i++){vec4 d=uDrops[i];if(d.w<=0.0){continue;}float age=uTime-d.z;' +
+			'if(age<0.0||age>5.0){continue;}vec2 dv=(vUv-d.xy)*vec2(ar,1.0);float dist=length(dv);' +
+			'float x=dist-age*sp;float env=exp(-x*x/(wl*wl*2.5))*exp(-age*1.1)*d.w;' +
+			'float w=sin(x/wl*6.2831)*env;off+=(dv/max(dist,1e-4))*w;shade+=w;}' +
+			'vec2 uv=vUv-off*vec2(1.0/ar,1.0)*0.035*uP1;' +
+			'vec3 col=pic(uv)+shade*0.07*uP1;gl_FragColor=vec4(col,1.0);}',
+
+		// Halftone image: the picture redrawn as a rotated grid of dots, big where it is bright (photo colours on
+		// black) or where it is dark (ink on paper). The pointer shows the real photo in a soft lens.
+		// uP1 dot size (px), uP2 0 photo / 1 ink, uP3 pulse; uLens lens width (px).
+		image_halftone: COVER +
+			'uniform float uLens;' +
+			'void main(){float cs=max(uP1,3.0);vec2 fc=vUv*uResolution;float an=0.5236;' +
+			'mat2 R=mat2(cos(an),-sin(an),sin(an),cos(an));vec2 g=R*fc/cs;vec2 cell=floor(g)+0.5;vec2 f=g-cell;' +
+			'vec2 cuv=((cell*cs)*R)/uResolution;vec3 s=pic(cuv);float L=dot(s,vec3(0.299,0.587,0.114));' +
+			'float pulse=1.0+uP3*0.14*sin(uTime*1.6+(cuv.x+cuv.y)*9.0);float d=length(f);float aa=1.2/cs;vec3 col;' +
+			'if(uP2<0.5){float rad=sqrt(L)*0.56*pulse;float k=1.0-smoothstep(rad-aa,rad+aa,d);col=mix(vec3(0.03),s*1.12,k);}' +
+			'else{float rad=sqrt(1.0-L)*0.6*pulse;float k=1.0-smoothstep(rad-aa,rad+aa,d);col=mix(uColorB,uColorA,k);}' +
+			'if(uLens>0.0){float dp=length((vUv-uPoint)*uResolution);' +
+			'float lens=(1.0-smoothstep(uLens*0.35,uLens*0.5,dp))*uPointerOn;col=mix(col,pic(vUv),lens);}' +
+			'gl_FragColor=vec4(col,1.0);}'
 	};
+
+	var IMAGE_FX = ['image_fluid', 'image_ripple', 'image_halftone'];
+	function isImageFx(p) { return IMAGE_FX.indexOf(p) >= 0; }
 
 	function isShaderPreset(p) { return FRAG.hasOwnProperty(p); }
 
@@ -400,6 +509,12 @@
 			case 'dots':          t = [num(o.grid_density, 40), num(o.dot_size, 0.5), (o.dot_style === 'halftone' ? 1 : 0)]; break;
 			case 'image_distort': t = [num(o.strength, 0.3), 0, 0]; break;
 			case 'image_transition': t = [num(o.strength, 0.6), ({ fade: 0, ripple: 1, liquid: 2, displace: 3, wave: 4 })[o.transition] || 0, 0]; break;
+			case 'pixel_glow':    t = [num(o.cell_size, 22), num(o.glow, 0.6), num(o.speed, 0.4)]; break;
+			case 'black_hole':    t = [num(o.hole_size, 0.16), num(o.spin_speed, 0.4), num(o.disc_glow, 0.7)]; break;
+			case 'clouds':        t = [num(o.coverage, 0.5), num(o.drift_speed, 0.3), num(o.softness, 0.5)]; break;
+			case 'image_fluid':   t = [num(o.strength, 0.5), 0, 0]; break;
+			case 'image_ripple':  t = [num(o.strength, 0.6), num(o.ring_size, 0.5), num(o.speed, 0.5)]; break;
+			case 'image_halftone': t = [num(o.dot_size, 10), (o.ink === 'ink' ? 1 : 0), num(o.motion, 0.3)]; break;
 			default:              t = [0, 0, 0];
 		}
 		return t[n - 1];
@@ -419,8 +534,18 @@
 			uTexture:    { value: null },
 			uHasTex:     { value: 0 },
 			uTexB:       { value: null },
-			uProgress:   { value: 0 }
+			uProgress:   { value: 0 },
+			uPoint:      { value: new THREE.Vector2(0.5, 0.5) },
+			uPointerOn:  { value: 0 },
+			uTexAspect:  { value: 1.5 }
 		};
+		if (cfg.preset === 'image_ripple') {
+			var drops = [];
+			for (var di = 0; di < DROPS; di++) { drops.push(new THREE.Vector4(0, 0, -99, 0)); }
+			uniforms.uDrops = { value: drops };
+		}
+		if (cfg.preset === 'image_fluid') { uniforms.uField = { value: null }; }
+		if (cfg.preset === 'image_halftone') { var lv = parseFloat((cfg.presetOpts || {}).lens); uniforms.uLens = { value: isNaN(lv) ? 140 : lv }; }
 		var mat = new THREE.ShaderMaterial({
 			vertexShader: QUAD_VS,
 			fragmentShader: FRAG_HEAD + '\n' + FRAG[cfg.preset],
@@ -450,14 +575,113 @@
 				duration: Math.max(0.1, parseFloat(cfg.presetOpts.duration) || 1.2)
 			};
 		}
-		return { object: new THREE.Mesh(geo, mat), uniforms: uniforms, geometry: geo, material: mat, texture: tex, shader: true, txState: txState };
+		// Image effects: the picture, or a muted looping video in its place. `ready.fn` (set by initOne) redraws
+		// once the first picture arrives, so a paused element (reduced motion, off screen) is never left blank.
+		var ready = { fn: null }, video = null, still = null;
+		if (isImageFx(cfg.preset)) {
+			var mo = cfg.presetOpts || {};
+			var notify = function () { if (ready.fn) { ready.fn(); } };
+			if (mo.videoUrl) {
+				video = document.createElement('video');
+				video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto';
+				video.setAttribute('muted', ''); video.setAttribute('playsinline', ''); video.crossOrigin = 'anonymous';
+				video.src = mo.videoUrl;
+				tex = new THREE.VideoTexture(video);
+				tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+				video.addEventListener('loadeddata', function () {
+					if (video.videoWidth) { uniforms.uTexAspect.value = video.videoWidth / video.videoHeight; }
+					uniforms.uTexture.value = tex; uniforms.uHasTex.value = 1; tex.needsUpdate = true; notify();
+				});
+			}
+			if (mo.imageUrl) {
+				still = new THREE.TextureLoader().load(mo.imageUrl, function (t2) {
+					if (video && uniforms.uTexture.value === tex) { return; } // the video got there first
+					if (t2.image && t2.image.width) { uniforms.uTexAspect.value = t2.image.width / t2.image.height; }
+					uniforms.uTexture.value = t2; uniforms.uHasTex.value = 1; notify();
+				});
+				still.minFilter = THREE.LinearFilter; still.generateMipmaps = false;
+				if (!video) { tex = still; still = null; }
+			}
+		}
+		var fluid = (cfg.preset === 'image_fluid') ? makeFluid(cfg, uniforms) : null;
+		return { object: new THREE.Mesh(geo, mat), uniforms: uniforms, geometry: geo, material: mat, texture: tex, still: still, shader: true, txState: txState, ready: ready, video: video, fluid: fluid };
 	}
 
+	// Fluid image: a small velocity field (two render targets, ping-pong). Each frame it carries itself along, drains
+	// back to rest, and takes a push from the pointer's movement. 8-bit targets work on every device: velocity is stored
+	// as v * 0.25 + 0.5, and a fixed drain (not only a multiply) makes sure small values reach exactly zero.
+	function makeFluid(cfg, displayUniforms) {
+		var o = cfg.presetOpts || {};
+		var brush = parseFloat(o.brush); if (!isFinite(brush)) { brush = 0.5; }
+		var linger = parseFloat(o.linger); if (!isFinite(linger)) { linger = 0.5; }
+		var W = 128, H = 128;
+		var opts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false };
+		var rtA = new THREE.WebGLRenderTarget(W, H, opts), rtB = new THREE.WebGLRenderTarget(W, H, opts);
+		var u = {
+			uPrev:   { value: null },
+			uPoint:  { value: new THREE.Vector2(0.5, 0.5) },
+			uForce:  { value: new THREE.Vector2(0, 0) },
+			uRadius: { value: 0.002 + brush * 0.012 },
+			uDecay:  { value: 0.93 + linger * 0.06 },
+			uAspect: { value: 1 },
+			uTexel:  { value: new THREE.Vector2(1 / W, 1 / H) }
+		};
+		var mat = new THREE.ShaderMaterial({
+			vertexShader: QUAD_VS,
+			fragmentShader: [
+				'precision highp float; varying vec2 vUv;',
+				'uniform sampler2D uPrev; uniform vec2 uPoint; uniform vec2 uForce; uniform float uRadius;',
+				'uniform float uDecay; uniform float uAspect; uniform vec2 uTexel;',
+				'vec2 rd(vec2 uv){return (texture2D(uPrev,uv).xy-0.5)*4.0;}',
+				'void main(){vec2 v0=rd(vUv);vec2 back=vUv-v0*uTexel*3.0;',
+				'vec2 v=rd(back)*0.6+(rd(back+vec2(uTexel.x,0.0))+rd(back-vec2(uTexel.x,0.0))+rd(back+vec2(0.0,uTexel.y))+rd(back-vec2(0.0,uTexel.y)))*0.1;',
+				'v*=uDecay;float l=length(v);v=l>0.012?v*(l-0.012)/l:vec2(0.0);',
+				'vec2 d=(vUv-uPoint)*vec2(uAspect,1.0);v+=uForce*exp(-dot(d,d)/uRadius);',
+				'l=length(v);if(l>1.9){v*=1.9/l;}',
+				'gl_FragColor=vec4(v*0.25+0.5,0.5,1.0);}'
+			].join('\n'),
+			uniforms: u,
+			depthTest: false, depthWrite: false
+		});
+		var geo = new THREE.PlaneGeometry(2, 2);
+		var scene = new THREE.Scene(); scene.add(new THREE.Mesh(geo, mat));
+		var cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+		var cleared = false;
+		return {
+			// x, y: the brush position (uv); fx, fy: its movement this frame (uv).
+			step: function (renderer, x, y, fx, fy, aspect) {
+				if (!cleared) {
+					var prevColor = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+					renderer.setClearColor(new THREE.Color(0.5, 0.5, 0.5), 1);
+					renderer.setRenderTarget(rtA); renderer.clear(); renderer.setRenderTarget(rtB); renderer.clear();
+					renderer.setRenderTarget(null); renderer.setClearColor(prevColor, prevAlpha);
+					cleared = true;
+				}
+				u.uPrev.value = rtA.texture;
+				u.uPoint.value.set(x, y);
+				u.uForce.value.set(Math.max(-1.6, Math.min(1.6, fx * 60)), Math.max(-1.6, Math.min(1.6, fy * 60)));
+				u.uAspect.value = aspect;
+				renderer.setRenderTarget(rtB); renderer.render(scene, cam); renderer.setRenderTarget(null);
+				var tmp = rtA; rtA = rtB; rtB = tmp;
+				displayUniforms.uField.value = rtA.texture;
+			},
+			dispose: function () { rtA.dispose(); rtB.dispose(); mat.dispose(); geo.dispose(); }
+		};
+	}
+
+	// Checked once per page, and the test context is released at once: a context per element (never freed) used up
+	// the browser's limit of about 16 and made it drop the oldest live one on pages with many WebGL elements.
+	var WEBGL_OK = null;
 	function hasWebGL() {
+		if (WEBGL_OK !== null) { return WEBGL_OK; }
 		try {
 			var c = document.createElement('canvas');
-			return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
-		} catch (e) { return false; }
+			var gl = window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'));
+			WEBGL_OK = !!gl;
+			var lose = gl && gl.getExtension && gl.getExtension('WEBGL_lose_context');
+			if (lose) { lose.loseContext(); }
+		} catch (e) { WEBGL_OK = false; }
+		return WEBGL_OK;
 	}
 
 	function fallback(root) { root.classList.add('fw-webgl--fallback'); }
@@ -665,11 +889,12 @@
 		}
 
 		if (!THREE || !hasWebGL()) { fallback(root); return; }
-		// Reduce-motion: prefer a poster; otherwise we still draw ONE static frame below.
-		if (REDUCE && poster) { fallback(root); return; }
 
 		var cfg;
 		try { cfg = JSON.parse(root.getAttribute('data-config') || '{}'); } catch (e) { cfg = {}; }
+		// Reduce-motion: prefer a poster; otherwise we still draw ONE static frame below. The image effects draw their
+		// still frame instead (the picture, or the halftone dots), since their poster is just the plain picture.
+		if (REDUCE && poster && !isImageFx(cfg.preset)) { fallback(root); return; }
 		if (cfg.quality === 'auto' && isWeak()) { cfg.quality = 'low'; }
 
 		var host = root.querySelector('.fw-webgl__canvas') || root;
@@ -775,6 +1000,32 @@
 
 		var clock = new THREE.Clock();
 		var running = false, last = 0;
+
+		// Shader presets: the pointer in uv (y up) for uPoint / uPointerOn, a pointer press for Ripple's rings.
+		var pt = { x: 0.5, y: 0.5, last: -99 };
+		var rp = { i: 0, lx: -1, ly: -1, lt: 0, next: 0 };
+		var fl = { px: 0.5, py: 0.5, first: true };
+		var fxOpts = cfg.presetOpts || {};
+		function addDrop(x, y, a) {
+			if (!built.uniforms || !built.uniforms.uDrops) { return; }
+			built.uniforms.uDrops.value[rp.i].set(x, y, clock.getElapsedTime(), a);
+			rp.i = (rp.i + 1) % DROPS;
+		}
+		var ptTarget = null, onPt = null, onPtLeave = null;
+		if (shaderMode) {
+			ptTarget = bgMode ? window : root;
+			var ptRect = (bgMode && sectionEl) ? sectionEl : root;
+			onPt = function (e) {
+				var r = ptRect.getBoundingClientRect();
+				var x = (e.clientX - r.left) / (r.width || 1), y = 1 - (e.clientY - r.top) / (r.height || 1);
+				if (x < 0 || x > 1 || y < 0 || y > 1) { pt.last = -99; return; }
+				pt.x = x; pt.y = y; pt.last = clock.getElapsedTime();
+				if (e.type === 'pointerdown') { addDrop(x, y, 1.2); }
+			};
+			ptTarget.addEventListener('pointermove', onPt, { passive: true });
+			ptTarget.addEventListener('pointerdown', onPt, { passive: true });
+			if (!bgMode) { onPtLeave = function () { pt.last = -99; }; root.addEventListener('pointerleave', onPtLeave); }
+		}
 		var minDelta = (cfg.quality === 'low') ? (1 / 30) : 0;
 
 		function renderFrame() {
@@ -788,6 +1039,31 @@
 				var u = built.uniforms;
 				u.uTime.value = t;
 				u.uMouse.value.set(px, py);
+				var idle = (t - pt.last) > 2.5;
+				u.uPointerOn.value += ((idle ? 0 : 1) - u.uPointerOn.value) * 0.08;
+				u.uPoint.value.x += (pt.x - u.uPoint.value.x) * 0.3;
+				u.uPoint.value.y += (pt.y - u.uPoint.value.y) * 0.3;
+				// Fluid image: move the brush (the pointer, or a slow figure-of-eight when idle) and step the field.
+				if (built.fluid) {
+					var bx = u.uPoint.value.x, by = u.uPoint.value.y, stir = fxOpts.auto !== 'no';
+					if (idle && stir) { var at = t * 0.35; bx = 0.5 + 0.32 * Math.sin(at * 1.3); by = 0.5 + 0.28 * Math.sin(at * 2.1 + 1.0); }
+					var fdx = bx - fl.px, fdy = by - fl.py; fl.px = bx; fl.py = by;
+					if (REDUCE || fl.first || (idle && !stir) || Math.abs(fdx) + Math.abs(fdy) > 0.15) { fdx = 0; fdy = 0; }
+					fl.first = false;
+					built.fluid.step(renderer, bx, by, fdx, fdy, u.uResolution.value.x / (u.uResolution.value.y || 1));
+				}
+				// Ripple image: rings along the pointer's path, and drops by themselves.
+				if (u.uDrops) {
+					if (!idle && (t - pt.last) < 0.1) {
+						var rdx = pt.x - rp.lx, rdy = pt.y - rp.ly;
+						if (rdx * rdx + rdy * rdy > 0.0036 && t - rp.lt > 0.09) { addDrop(pt.x, pt.y, 0.6); rp.lx = pt.x; rp.ly = pt.y; rp.lt = t; }
+					}
+					var rain = fxOpts.rain || 'idle';
+					if ((rain === 'always' || (rain === 'idle' && idle)) && t >= rp.next) {
+						addDrop(0.15 + Math.random() * 0.7, 0.15 + Math.random() * 0.7, 0.5 + Math.random() * 0.4);
+						rp.next = t + 0.7 + Math.random() * 0.8;
+					}
+				}
 				if (cfg.scrollLink) {
 					var sr = root.getBoundingClientRect();
 					u.uScroll.value = 1 - Math.max(0, Math.min(1, (sr.top + sr.height) / (window.innerHeight + sr.height)));
@@ -873,8 +1149,13 @@
 			renderFrame();
 		}
 
-		function start() { if (running) { return; } running = true; window.upwAnimRaf.add(loop); }
-		function stop() { running = false; window.upwAnimRaf.remove(loop); }
+		function start() {
+			if (running) { return; } running = true; window.upwAnimRaf.add(loop);
+			if (built.video) { var pp = built.video.play(); if (pp && pp.catch) { pp.catch(function () {}); } }
+		}
+		function stop() { running = false; window.upwAnimRaf.remove(loop); if (built.video) { built.video.pause(); } }
+		// Image effects: redraw once the picture (or the video's first frame) arrives while paused.
+		if (built.ready) { built.ready.fn = function () { if (!running && !disposed) { renderFrame(); } }; }
 
 		var disposed = false;
 		function dispose() {
@@ -886,6 +1167,11 @@
 			if (built.texture) { built.texture.dispose(); }
 			if (built.txState && built.txState.list) { built.txState.list.forEach(function (tx) { if (tx && tx.dispose) { tx.dispose(); } }); }
 			if (built.cleanup) { built.cleanup(); } // Image Tunnel: dispose its planes' geometry/materials/textures
+			if (built.still) { built.still.dispose(); }
+			if (built.fluid) { built.fluid.dispose(); }
+			if (built.video) { built.video.pause(); built.video.removeAttribute('src'); built.video.load(); }
+			if (ptTarget && onPt) { ptTarget.removeEventListener('pointermove', onPt); ptTarget.removeEventListener('pointerdown', onPt); }
+			if (onPtLeave) { root.removeEventListener('pointerleave', onPtLeave); }
 			if (env) { env.dispose(); }
 			renderer.dispose();
 			if (renderer.domElement && renderer.domElement.parentNode) { renderer.domElement.parentNode.removeChild(renderer.domElement); }

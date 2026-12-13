@@ -59,6 +59,12 @@ instantiates the base `FW_Shortcode`. No `class-fw-shortcode-*.php` is needed.
 | `style_preset.dots.{dot_style,grid_density,dot_size}` | select/slider | dot, 40, 0.5 | dot_style halftone→uP3=1 |
 | `style_preset.image_distort.{image,strength,hover_only}` | upload/slider/switch | —, 0.3, yes | empty image → falls back to color gradient |
 | `style_preset.image_transition.{images,transition,interval,duration,strength}` | multi-upload/select/slider×3 | —, fade, 3.5, 1.2, 0.6 | cross-fades the image list on a loop; `transition` ∈ fade/ripple/liquid/displace/wave → uP2 index; view resolves `images[]` → `imageUrls[]`; JS loads them to `uTexture`+`uTexB`, animates `uProgress` |
+| `style_preset.pixel_glow.{cell_size,glow,speed}` | slider×3 | 22, 0.6, 0.4 | (1.5.80) square pixel grid lit by noise waves + twinkles + a pointer halo → uP1 (px), uP2, uP3. Colour A = dark grid, B = glow |
+| `style_preset.black_hole.{hole_size,spin_speed,disc_glow}` | slider×3 | 0.16, 0.4, 0.7 | (1.5.80) dark core, tilted spinning accretion disc, photon ring, lensed starfield → uP1..3. A = hot inner disc, B = outer |
+| `style_preset.clouds.{coverage,drift_speed,softness}` | slider×3 | 0.5, 0.3, 0.5 | (1.5.80) three fbm cloud layers over a sky gradient, pointer parallax → uP1..3. A = sky, B = shadow tint |
+| `style_preset.image_fluid.{image,video,strength,brush,linger,auto}` | upload×2/slider×3/switch | —, —, 0.5, 0.5, 0.5, yes | (1.5.80) image effect: a 128² velocity field (8-bit ping-pong RTs in `makeFluid`, stored v·0.25+0.5, fixed drain so it reaches 0) displaces the picture; `auto` = a figure-of-eight brush when idle |
+| `style_preset.image_ripple.{image,video,strength,ring_size,speed,rain}` | upload×2/slider×3/select | —, —, 0.6, 0.5, 0.5, idle | (1.5.80) image effect: `uDrops[12]` (x, y, t0, amp) rings from pointer path / press / rain (`idle`/`always`/`off`) |
+| `style_preset.image_halftone.{image,video,dot_size,ink,lens,motion}` | upload×2/slider/select/slider×2 | —, —, 10, photo, 140, 0.3 | (1.5.80) image effect: rotated dot grid; `ink` photo = picture colours on black, ink = A dots on B paper; `lens` px = the real photo under the pointer (0 off) |
 | `scale` | slider | 1 | object size 0.5–1.6 |
 | `placement` | multi-picker | `{mode:'inline'}` | `mode` ∈ inline/background; **inline** reveals `height`; **background** fills the parent Section (its Min Height sizes it — no height here) |
 | `placement.inline.height` | text | `520` | canvas height px (inline only) |
@@ -102,6 +108,23 @@ of **two render paths** (branch = `isShaderPreset(preset)`):
   (when scroll-linked), `uColorA/B`. `image_distort` loads the image into `uTexture`
   (falls back to a color gradient when none / not yet loaded) and, when `hover_only`,
   eases `uP1` (strength) up only while the pointer is over.
+
+## Image effects (1.5.80)
+
+`image_fluid` / `image_ripple` / `image_halftone` share: `view.php` resolves `image` → `presetOpts.imageUrl`,
+`video` → `presetOpts.videoUrl`, uses the picture as the auto poster (no-WebGL fallback) and its alt text as
+`role="img"` + `aria-label`. `buildShader` loads the picture (TextureLoader) and, when set, a muted looping
+`<video>` as a `THREE.VideoTexture` that takes over once it has data; `uTexAspect` + the `COVER` GLSL helper
+(`coverUV`, `pic`) fit it like `object-fit: cover`. The video plays in `start()` and pauses in `stop()` (off screen).
+`built.ready.fn` redraws when the first picture arrives while paused. Under reduced motion these three draw one
+still frame (not the poster): Fluid with no force, Ripple with no rings, Halftone as dots.
+
+All shader presets now get `uPoint` (pointer uv, y up, quick lerp) and `uPointerOn` (eases to 1 while the pointer
+moved in the last 2.5 s), from one pointermove/pointerdown listener on the root (window + section rect in
+background mode), removed in `dispose()`.
+
+`hasWebGL()` is checked once per page and its test context released (it used to leak one context per element,
+which pushed pages with many elements past the browser's ~16-context limit).
 
 ## Guards (built in)
 

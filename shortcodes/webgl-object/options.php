@@ -21,6 +21,25 @@ $upw_webgl_color = function ( $label, $hex, $desc = '' ) {
 	return $f;
 };
 
+// Image effects (Fluid / Ripple / Halftone image): a photo, or a video that plays in its place.
+$upw_webgl_media = function () {
+	return [
+		'image' => [
+			'type'      => 'upload',
+			'label'     => __( 'Picture', 'fw' ),
+			'desc'      => __( 'The photo the effect works on. With a video below, this shows until the video starts and for visitors who turn motion off.', 'fw' ),
+			'files_ext' => array( 'jpg', 'jpeg', 'png', 'webp', 'gif' ),
+		],
+		'video' => [
+			'type'        => 'upload',
+			'images_only' => false,
+			'files_ext'   => array( 'mp4', 'webm' ),
+			'label'       => __( 'Video (optional)', 'fw' ),
+			'desc'        => __( 'An MP4 or WebM that plays, muted and looping, in place of the picture. Keep it short and small (under about 8 MB).', 'fw' ),
+		],
+	];
+};
+
 $options = [
 
 	/* ============================== OBJECT ============================== */
@@ -64,6 +83,17 @@ $options = [
 											'dots'          => __( 'Dot Matrix / Halftone', 'fw' ),
 											'image_distort' => __( 'Image Distortion', 'fw' ),
 											'image_transition' => __( 'Image Transitions', 'fw' ),
+											'pixel_glow'    => __( 'Pixel Grid Glow', 'fw' ),
+											'black_hole'    => __( 'Black Hole', 'fw' ),
+											'clouds'        => __( 'Clouds', 'fw' ),
+										],
+									],
+									[
+										'attr'    => [ 'label' => __( 'Image effects (your photo or video)', 'fw' ) ],
+										'choices' => [
+											'image_fluid'    => __( 'Fluid: the pointer stirs the picture', 'fw' ),
+											'image_ripple'   => __( 'Ripple: rings push the picture outward', 'fw' ),
+											'image_halftone' => __( 'Halftone: the picture redrawn as dots', 'fw' ),
 										],
 									],
 									[
@@ -342,6 +372,158 @@ $options = [
 									'desc'       => __( 'Distortion amount for ripple / displace / wave (fade ignores it).', 'fw' ),
 								],
 							],
+							'pixel_glow' => [
+								'cell_size' => [
+									'type'       => 'slider',
+									'label'      => __( 'Pixel size (px)', 'fw' ),
+									'value'      => 22,
+									'properties' => [ 'min' => 8, 'max' => 60, 'step' => 1 ],
+								],
+								'glow' => [
+									'type'       => 'slider',
+									'label'      => __( 'Glow', 'fw' ),
+									'desc'       => __( 'How brightly the pixels light up. Colour A is the dark grid, Colour B the glow.', 'fw' ),
+									'value'      => 0.6,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+								'speed' => [
+									'type'       => 'slider',
+									'label'      => __( 'Speed', 'fw' ),
+									'value'      => 0.4,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+							],
+							'black_hole' => [
+								'hole_size' => [
+									'type'       => 'slider',
+									'label'      => __( 'Size', 'fw' ),
+									'value'      => 0.16,
+									'properties' => [ 'min' => 0.06, 'max' => 0.3, 'step' => 0.01 ],
+								],
+								'spin_speed' => [
+									'type'       => 'slider',
+									'label'      => __( 'Spin speed', 'fw' ),
+									'value'      => 0.4,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'disc_glow' => [
+									'type'       => 'slider',
+									'label'      => __( 'Disc glow', 'fw' ),
+									'desc'       => __( 'How bright the glowing ring of gas is. Colour A is its hot inner edge, Colour B its outer edge.', 'fw' ),
+									'value'      => 0.7,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+							],
+							'clouds' => [
+								'coverage' => [
+									'type'       => 'slider',
+									'label'      => __( 'Cloud cover', 'fw' ),
+									'desc'       => __( 'From a few wisps to an overcast sky. Colour A is the sky, Colour B tints the cloud shadows.', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'drift_speed' => [
+									'type'       => 'slider',
+									'label'      => __( 'Drift speed', 'fw' ),
+									'value'      => 0.3,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'softness' => [
+									'type'       => 'slider',
+									'label'      => __( 'Softness', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+							],
+							'image_fluid' => array_merge( $upw_webgl_media(), [
+								'strength' => [
+									'type'       => 'slider',
+									'label'      => __( 'Strength', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+								'brush' => [
+									'type'       => 'slider',
+									'label'      => __( 'Brush size', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+								'linger' => [
+									'type'       => 'slider',
+									'label'      => __( 'Linger', 'fw' ),
+									'desc'       => __( 'How long the swirls take to settle.', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'auto' => [
+									'type'         => 'switch',
+									'label'        => __( 'Stir by itself', 'fw' ),
+									'desc'         => __( 'When nobody is pointing (and on phones), a slow stroke keeps the picture moving.', 'fw' ),
+									'right-choice' => [ 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ],
+									'left-choice'  => [ 'value' => 'no',  'label' => __( 'No', 'fw' ) ],
+									'value'        => 'yes',
+								],
+							] ),
+							'image_ripple' => array_merge( $upw_webgl_media(), [
+								'strength' => [
+									'type'       => 'slider',
+									'label'      => __( 'Strength', 'fw' ),
+									'value'      => 0.6,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+								'ring_size' => [
+									'type'       => 'slider',
+									'label'      => __( 'Ring size', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'speed' => [
+									'type'       => 'slider',
+									'label'      => __( 'Speed', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'rain' => [
+									'type'    => 'select',
+									'label'   => __( 'Drops by themselves', 'fw' ),
+									'value'   => 'idle',
+									'choices' => [
+										'idle'   => __( 'When nobody is pointing', 'fw' ),
+										'always' => __( 'Always', 'fw' ),
+										'off'    => __( 'Never (pointer and taps only)', 'fw' ),
+									],
+								],
+							] ),
+							'image_halftone' => array_merge( $upw_webgl_media(), [
+								'dot_size' => [
+									'type'       => 'slider',
+									'label'      => __( 'Dot size (px)', 'fw' ),
+									'value'      => 10,
+									'properties' => [ 'min' => 4, 'max' => 40, 'step' => 1 ],
+								],
+								'ink' => [
+									'type'    => 'select',
+									'label'   => __( 'Dots', 'fw' ),
+									'value'   => 'photo',
+									'choices' => [
+										'photo' => __( "In the picture's own colours, on black", 'fw' ),
+										'ink'   => __( 'Ink: Colour A dots on Colour B paper', 'fw' ),
+									],
+								],
+								'lens' => [
+									'type'       => 'slider',
+									'label'      => __( 'Photo lens (px)', 'fw' ),
+									'desc'       => __( 'The pointer shows the real photo in a circle this wide. 0 turns it off.', 'fw' ),
+									'value'      => 140,
+									'properties' => [ 'min' => 0, 'max' => 320, 'step' => 10 ],
+								],
+								'motion' => [
+									'type'       => 'slider',
+									'label'      => __( 'Dot pulse', 'fw' ),
+									'value'      => 0.3,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+							] ),
 							'image_tunnel' => [
 								'images' => [
 									'type'      => 'multi-upload',

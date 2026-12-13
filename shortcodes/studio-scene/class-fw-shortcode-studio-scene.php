@@ -311,6 +311,441 @@ function upw_studio_scene_transcript_items( array $scene, $headline = '' ) {
 }
 
 /**
+ * The scene's place on the page: an empty stage of the size the player will draw, so the content below does not jump
+ * when the player starts (and the first paint is already laid out). The player replaces it. The sizes are the same
+ * rules as the player's own stylesheet; the layout (breakpoint) is guessed from the window's width, which the player
+ * corrects for a narrower block before it is scrolled to.
+ *
+ * @param array $scene
+ * @return string HTML.
+ */
+function upw_studio_scene_place_html( array $scene, $still = '' ) {
+	$stage   = isset( $scene['stage'] ) && is_array( $scene['stage'] ) ? $scene['stage'] : array();
+	$trigger = isset( $scene['playback']['trigger'] ) ? $scene['playback']['trigger'] : 'view';
+	// Without a shape to hold, a still picture still gets a place of its own, at its natural shape.
+	$bare = '' !== $still ? '<div class="upw-scene upw-place upw-place-bare">' . $still . '</div>' : '';
+	if ( 'scroll' === $trigger ) {
+		return $bare; // its height is the length of the scroll, which the player works out
+	}
+	$mode = isset( $stage['heightMode'] ) && in_array( $stage['heightMode'], array( 'ratio', 'ratio-capped', 'fill' ), true ) ? $stage['heightMode'] : 'ratio-capped';
+
+	$bps = array();
+	foreach ( isset( $stage['breakpoints'] ) && is_array( $stage['breakpoints'] ) ? $stage['breakpoints'] : array() as $bp ) {
+		// A layout chosen by the window's shape (an ultrawide one) is left to the player.
+		if ( ! is_array( $bp ) || isset( $bp['minRatio'] ) || empty( $bp['aspect'][0] ) || empty( $bp['aspect'][1] ) ) {
+			continue;
+		}
+		$w = (float) $bp['aspect'][0];
+		$h = (float) $bp['aspect'][1];
+		if ( $w > 0 && $h > 0 ) {
+			$bps[ isset( $bp['minWidth'] ) ? max( 0, (int) $bp['minWidth'] ) : 0 ] = array( $w . '/' . $h, round( $w / $h, 5 ) );
+		}
+	}
+	if ( ! $bps ) {
+		return $bare;
+	}
+	ksort( $bps );
+
+	static $count = 0;
+	$count++;
+	$css = '';
+	if ( 1 === $count ) {
+		$tall = 'calc(100vh - var(--upw-offset) - var(--upw-offset-extra,0px))';
+		$css  = '[data-upw-scene]{display:block;width:100%;min-width:0;align-self:stretch;max-width:100%}'
+			. '.upw-place{width:100%}.upw-place>.upw-stage{width:100%;aspect-ratio:var(--upw-ar)}'
+			. '.upw-place[data-mode="ratio-capped"]>.upw-stage{max-height:' . $tall . ';max-height:' . str_replace( '100vh', '100svh', $tall ) . '}'
+			. '.upw-place[data-mode="fill"]>.upw-stage{aspect-ratio:auto;height:' . $tall . ';height:' . str_replace( '100vh', '100svh', $tall ) . '}'
+			. 'body.admin-bar .upw-place{--upw-offset-extra:32px}@media screen and (max-width:782px){body.admin-bar .upw-place{--upw-offset-extra:46px}}'
+			// A still picture sits in a box of the scene's shape, fitted into the stage the way the player fits the
+			// scene (contain: all of it shows; cover: it fills and the edges are cut), with the scene's links over it.
+			. '.upw-place>.upw-stage:has(>.upw-still-box){container-type:size;display:flex;align-items:center;justify-content:center;overflow:hidden}'
+			. '.upw-still-box{position:relative;flex:none;aspect-ratio:var(--upw-ar);width:max(100cqw,calc(100cqh * var(--upw-arn)))}'
+			. '.upw-place[data-fit="contain"] .upw-still-box{width:min(100cqw,calc(100cqh * var(--upw-arn)))}'
+			. '.upw-still-box>picture,.upw-still-box>img{position:absolute;inset:0}'
+			. '.upw-still-link{position:absolute;display:none;border-radius:4px}';
+	}
+	$sel   = '.upw-place.upw-place-' . $count; // above the player's own default for --upw-ar
+	$first = true;
+	$i     = 0;
+	foreach ( $bps as $min => $ratio ) {
+		$rule = $sel . '{--upw-ar:' . $ratio[0] . ';--upw-arn:' . $ratio[1] . '}'
+			. ( $first ? '' : $sel . ' .upw-still-link{display:none}' )
+			. $sel . ' .upw-sl-' . $i . '{display:block}';
+		$css .= $first ? $rule : '@media (min-width:' . $min . 'px){' . $rule . '}';
+		$first = false;
+		$i++;
+	}
+
+	// The scene's links over the still picture, where its buttons are drawn, per layout: a picture of a button is
+	// still a button. Hidden from screen readers and the keyboard: the transcript already carries every link.
+	if ( '' !== $still ) {
+		$links = '';
+		foreach ( upw_studio_scene_still_links( $scene ) as $k => $layout ) {
+			foreach ( $layout['links'] as $l ) {
+				$links .= '<a class="upw-still-link upw-sl-' . (int) $k . '" href="' . esc_url( $l['href'] ) . '"'
+					. ( $l['newTab'] ? ' target="_blank" rel="noopener"' : '' )
+					. ' tabindex="-1" aria-hidden="true" title="' . esc_attr( $l['label'] ) . '"'
+					. ' style="left:' . $l['x'] . '%;top:' . $l['y'] . '%;width:' . $l['w'] . '%;height:' . $l['h'] . '%"></a>';
+			}
+		}
+		$still = '<div class="upw-still-box">' . $still . $links . '</div>';
+	}
+	$fit = isset( $stage['fit'] ) && 'contain' === $stage['fit'] ? 'contain' : 'cover';
+	$offset = isset( $stage['heightOffset'] ) ? max( 0, (int) $stage['heightOffset'] ) : 0;
+
+	// The stage's own background, when it has a plain one (a colour or a gradient, never an address).
+	$bg = isset( $stage['background'] ) && is_string( $stage['background'] ) && ! preg_match( '#[;{}<>"\\\\]|url\s*\(#i', $stage['background'] ) ? trim( $stage['background'] ) : '';
+
+	return '<style>' . $css . '</style>'
+		. '<div class="upw-scene upw-place upw-place-' . $count . '" data-mode="' . esc_attr( $mode ) . '" data-fit="' . $fit . '" style="--upw-offset:' . $offset . 'px">'
+		. '<div class="upw-stage"' . ( '' !== $bg ? ' style="background:' . esc_attr( $bg ) . '"' : '' ) . '>' . $still . '</div></div>';
+}
+
+/**
+ * The scene's layouts chosen by width (not by shape), narrowest first: array( minWidth => array( id, w, h ) ).
+ *
+ * @param array $scene
+ * @return array
+ */
+function upw_studio_scene_width_layouts( array $scene ) {
+	$out = array();
+	$bps = isset( $scene['stage']['breakpoints'] ) && is_array( $scene['stage']['breakpoints'] ) ? $scene['stage']['breakpoints'] : array();
+	foreach ( $bps as $bp ) {
+		if ( ! is_array( $bp ) || isset( $bp['minRatio'] ) || empty( $bp['aspect'][0] ) || empty( $bp['aspect'][1] ) ) {
+			continue;
+		}
+		$min = isset( $bp['minWidth'] ) ? max( 0, (int) $bp['minWidth'] ) : 0;
+		if ( ! isset( $out[ $min ] ) ) {
+			$out[ $min ] = array( 'id' => isset( $bp['id'] ) ? (string) $bp['id'] : '', 'w' => (float) $bp['aspect'][0], 'h' => (float) $bp['aspect'][1] );
+		}
+	}
+	ksort( $out );
+	return $out;
+}
+
+/**
+ * The widest window, in pixels, that counts as a phone for this scene: the width below the scene's second layout
+ * (so the phone picture and the phone layout always switch together), or 767 for a scene with one layout.
+ *
+ * @param array $scene
+ * @return int
+ */
+function upw_studio_scene_phone_width( array $scene ) {
+	$mins = array_keys( upw_studio_scene_width_layouts( $scene ) );
+	$max  = count( $mins ) > 1 && $mins[1] > 1 ? $mins[1] - 1 : 767;
+	/** Filters the widest screen, in pixels, that counts as a phone for the Kinetic Scene's phone options. */
+	return max( 0, (int) apply_filters( 'fw_studio_scene_phone_width', $max, $scene ) );
+}
+
+/**
+ * Where the scene's links sit in its still frame (playback.posterTime), per layout, so the still picture can carry
+ * them: a picture of a button should still be a button. Each linked layer's area is the box around its sized parts
+ * (shapes and pictures with a width and a height) in that layout; a link without one (bare words), and a layer pinned
+ * to the stage (`pin: "stage"`), are left to the scene's transcript, which always carries every link.
+ *
+ * @param array $scene
+ * @return array List of array( 'min' => minWidth, 'links' => array( array( href, newTab, label, x, y, w, h ) ) ), in %.
+ */
+function upw_studio_scene_still_links( array $scene ) {
+	$layouts = upw_studio_scene_width_layouts( $scene );
+	$at      = isset( $scene['playback']['posterTime'] ) && is_numeric( $scene['playback']['posterTime'] ) ? (float) $scene['playback']['posterTime'] : null;
+	if ( null === $at ) {
+		$at = isset( $scene['duration'] ) && is_numeric( $scene['duration'] ) ? (float) $scene['duration'] : 0.0;
+	}
+	$out = array();
+	foreach ( $layouts as $min => $layout ) {
+		$stage_ratio = $layout['w'] / $layout['h']; // stage width / height
+		$id          = $layout['id'];
+		// The layer's box (and hidden flag) in this layout.
+		$box_of = function ( array $l ) use ( $id ) {
+			$box    = isset( $l['box'] ) && is_array( $l['box'] ) ? $l['box'] : array();
+			$hidden = ! empty( $l['hidden'] );
+			if ( '' !== $id && isset( $l['overrides'][ $id ] ) && is_array( $l['overrides'][ $id ] ) ) {
+				$o = $l['overrides'][ $id ];
+				if ( isset( $o['box'] ) && is_array( $o['box'] ) ) {
+					$box = array_merge( $box, $o['box'] );
+				}
+				if ( isset( $o['hidden'] ) ) {
+					$hidden = (bool) $o['hidden'];
+				}
+			}
+			return array( $box, $hidden );
+		};
+		// The box around a layer's sized parts at time $t on its parent's clock, or null.
+		$area = function ( array $l, $t ) use ( &$area, $box_of, $stage_ratio ) {
+			list( $box, $hidden ) = $box_of( $l );
+			$start = isset( $l['start'] ) && is_numeric( $l['start'] ) ? (float) $l['start'] : 0.0;
+			if ( $hidden || ( isset( $l['pin'] ) && 'stage' === $l['pin'] ) || $t < $start || ( isset( $l['end'] ) && is_numeric( $l['end'] ) && $t > (float) $l['end'] ) ) {
+				return null;
+			}
+			if ( isset( $l['type'] ) && 'group' === $l['type'] ) {
+				$r = null;
+				foreach ( ( isset( $l['layers'] ) && is_array( $l['layers'] ) ? $l['layers'] : array() ) as $child ) {
+					$c = is_array( $child ) ? $area( $child, $t - $start ) : null;
+					if ( $c ) {
+						$r = $r ? array( min( $r[0], $c[0] ), min( $r[1], $c[1] ), max( $r[2], $c[2] ), max( $r[3], $c[3] ) ) : $c;
+					}
+				}
+				return $r;
+			}
+			if ( ! isset( $box['w'] ) || ! is_numeric( $box['w'] ) ) {
+				return null;
+			}
+			$w = (float) $box['w'];
+			if ( isset( $box['h'] ) && is_numeric( $box['h'] ) ) {
+				$h = (float) $box['h'];
+			} elseif ( isset( $box['ratio'] ) && is_numeric( $box['ratio'] ) && (float) $box['ratio'] > 0 ) {
+				$h = $w * $stage_ratio / (float) $box['ratio'];
+			} else {
+				return null;
+			}
+			$x      = isset( $box['x'] ) ? (float) $box['x'] : 50.0;
+			$y      = isset( $box['y'] ) ? (float) $box['y'] : 50.0;
+			$anchor = isset( $box['anchor'] ) ? (string) $box['anchor'] : 'center';
+			$left   = false !== strpos( $anchor, 'left' ) ? $x : ( false !== strpos( $anchor, 'right' ) ? $x - $w : $x - $w / 2 );
+			$top    = false !== strpos( $anchor, 'top' ) ? $y : ( false !== strpos( $anchor, 'bottom' ) ? $y - $h : $y - $h / 2 );
+			return array( $left, $top, $left + $w, $top + $h );
+		};
+		$links = array();
+		$walk  = function ( array $list, $t ) use ( &$walk, &$links, $area ) {
+			foreach ( $list as $l ) {
+				// A layer pinned to the stage sits by the stage's edge, outside the scene's shape when the stage is
+				// taller or wider than it, so it is not in the picture either.
+				if ( ! is_array( $l ) || ( isset( $l['pin'] ) && 'stage' === $l['pin'] ) ) {
+					continue;
+				}
+				$link = upw_studio_scene_link( isset( $l['link'] ) ? $l['link'] : null );
+				if ( $link ) {
+					$r = $area( $l, $t );
+					if ( $r ) {
+						$r = array( max( 0, $r[0] ), max( 0, $r[1] ), min( 100, $r[2] ), min( 100, $r[3] ) );
+						if ( $r[2] > $r[0] && $r[3] > $r[1] ) {
+							$links[] = $link + array(
+								'label' => isset( $l['link']['label'] ) && is_string( $l['link']['label'] ) ? $l['link']['label'] : ( isset( $l['name'] ) ? (string) $l['name'] : '' ),
+								'x'     => round( $r[0], 3 ),
+								'y'     => round( $r[1], 3 ),
+								'w'     => round( $r[2] - $r[0], 3 ),
+								'h'     => round( $r[3] - $r[1], 3 ),
+							);
+						}
+					}
+					continue;
+				}
+				if ( isset( $l['type'] ) && 'group' === $l['type'] && ! empty( $l['layers'] ) && is_array( $l['layers'] ) ) {
+					$start = isset( $l['start'] ) && is_numeric( $l['start'] ) ? (float) $l['start'] : 0.0;
+					if ( $t >= $start && ! ( isset( $l['end'] ) && is_numeric( $l['end'] ) && $t > (float) $l['end'] ) ) {
+						$walk( $l['layers'], $t - $start );
+					}
+				}
+			}
+		};
+		$walk( isset( $scene['layers'] ) && is_array( $scene['layers'] ) ? $scene['layers'] : array(), $at );
+		$out[] = array( 'min' => $min, 'links' => $links );
+	}
+	return $out;
+}
+
+/**
+ * The still picture of a scene, as an <img> that fills the scene's place.
+ *
+ * Shown until the animation starts (when it loads after the page) and instead of it on phones (when set). The
+ * first one on a page is fetched at high priority: a scene at the top is usually the largest thing in view, so
+ * its picture is what the visitor sees first.
+ *
+ * A phone picture (the scene's phone shape) is offered to narrow screens through <picture>; with only one of the
+ * two, that one is used everywhere. The picture fills a box of the scene's own shape (see upw_studio_scene_place_html()).
+ *
+ * @param mixed $value The upload option's value ({attachment_id, url}).
+ * @param mixed $phone The phone picture's value, same shape.
+ * @param int   $max   The widest phone screen (upw_studio_scene_phone_width()).
+ * @return string HTML, or '' when there is no picture.
+ */
+function upw_studio_scene_still_html( $value, $phone = null, $max = 767 ) {
+	$pick = static function ( $v ) {
+		$id  = is_array( $v ) && ! empty( $v['attachment_id'] ) ? (int) $v['attachment_id'] : 0;
+		$url = is_array( $v ) && ! empty( $v['url'] ) ? (string) $v['url'] : '';
+		if ( $id && wp_attachment_is_image( $id ) ) {
+			$src = wp_get_attachment_image_url( $id, 'full' );
+			$url = $src ? $src : $url;
+		}
+		return array( $id, preg_match( '#^https?://#i', $url ) ? $url : '' );
+	};
+	list( $id, $url )   = $pick( $value );
+	list( , $phone_url ) = $pick( $phone );
+	if ( ! $id && '' === $url ) {
+		if ( '' === $phone_url ) {
+			return '';
+		}
+		$id  = 0;
+		$url = $phone_url;
+		$phone_url = '';
+	}
+	$max   = (int) $max;
+	static $first = true;
+	$attrs = array(
+		'class'    => 'upw-still',
+		'alt'      => '', // the scene's words are already in its transcript; the picture repeats them
+		'decoding' => 'async',
+		'style'    => 'display:block;width:100%;height:100%;object-fit:cover',
+	);
+	if ( $first ) {
+		$attrs['fetchpriority'] = 'high';
+		$attrs['loading']       = 'eager';
+	} else {
+		$attrs['loading'] = 'lazy';
+	}
+	$first = false;
+	if ( $id && wp_attachment_is_image( $id ) ) {
+		$img = wp_get_attachment_image( $id, 'full', false, $attrs );
+	} else {
+		$img = '<img src="' . esc_url( $url ) . '"';
+		foreach ( $attrs as $k => $v ) {
+			$img .= ' ' . $k . '="' . esc_attr( $v ) . '"';
+		}
+		$img .= '>';
+	}
+	if ( '' === $phone_url ) {
+		return $img;
+	}
+	return '<picture style="display:block;width:100%;height:100%"><source media="(max-width: ' . $max . 'px)" srcset="' . esc_url( $phone_url ) . '">' . $img . '</picture>';
+}
+
+/**
+ * Note that a scene on this page waits for the loader (false) or mounts as usual (true), and print the loader
+ * once, in the footer, before the footer scripts.
+ *
+ * The loader marks each waiting scene for the player when its time comes (at once, or once the page has loaded,
+ * the browser is idle and the scene is within a screen of the window), skips the ones set to a still picture on a
+ * phone, and fetches the player only when a scene needs it. When no scene on the page mounts as usual, the player is not enqueued at all, so a phone that
+ * shows only still pictures never downloads it.
+ *
+ * @param bool $immediate
+ */
+function upw_studio_scene_use_loader( $immediate ) {
+	static $hooked = false;
+	$GLOBALS['upw_scene_count'] = isset( $GLOBALS['upw_scene_count'] ) ? $GLOBALS['upw_scene_count'] : array( 'now' => 0, 'wait' => 0 );
+	$GLOBALS['upw_scene_count'][ $immediate ? 'now' : 'wait' ]++;
+	if ( $hooked ) {
+		return;
+	}
+	$hooked = true;
+	add_action( 'wp_footer', 'upw_studio_scene_print_loader', 5 );
+}
+
+/** @internal Prints the loader (see upw_studio_scene_use_loader()). */
+function upw_studio_scene_print_loader() {
+	$count = isset( $GLOBALS['upw_scene_count'] ) ? $GLOBALS['upw_scene_count'] : array( 'now' => 0, 'wait' => 0 );
+	if ( empty( $count['wait'] ) ) {
+		return;
+	}
+	$scripts = wp_scripts();
+	$reg     = isset( $scripts->registered['upw-scene-player'] ) ? $scripts->registered['upw-scene-player'] : null;
+	if ( ! $reg ) {
+		return;
+	}
+	// Only waiting scenes: the loader fetches the player itself, when one needs it.
+	$inject = empty( $count['now'] );
+	if ( $inject ) {
+		wp_dequeue_script( 'upw-scene-player' );
+	}
+	$src = $reg->src;
+	if ( $reg->ver ) {
+		$src = add_query_arg( 'ver', $reg->ver, $src );
+	}
+	$ext  = fw_ext( 'animation-engine' );
+	$base = $ext ? apply_filters( 'fw_studio_scene_asset_base', $ext->get_declared_URI( '/shortcodes/studio-scene' ) . '/static/js/vendor/' ) : '';
+
+	$js = '(function(){'
+		. 'var src=' . wp_json_encode( esc_url_raw( $src ) ) . ',base=' . wp_json_encode( esc_url_raw( $base ) ) . ',inject=' . ( $inject ? 'true' : 'false' ) . ',fetched=false;'
+		. 'function phone(el){var m=parseInt(el.getAttribute("data-upw-phone-max"),10);return !!(m>0&&window.matchMedia&&window.matchMedia("(max-width: "+m+"px)").matches);}'
+		. 'function run(){if(window.UnysonPlusScene&&window.UnysonPlusScene.autoMount){window.UnysonPlusScene.autoMount(document);return;}'
+		. 'if(!inject){window.addEventListener("load",function(){if(window.UnysonPlusScene)window.UnysonPlusScene.autoMount(document);});return;}'
+		. 'if(fetched)return;fetched=true;window.UPW_SCENE_ASSET_BASE=window.UPW_SCENE_ASSET_BASE||base;'
+		. 'var s=document.createElement("script");s.src=src;s.async=true;document.body.appendChild(s);}'
+		. 'function mark(el){el.removeAttribute("data-upw-scene-wait");el.setAttribute("data-upw-scene","");}'
+		. 'function list(mode){return Array.prototype.filter.call(document.querySelectorAll("[data-upw-scene-wait=\""+mode+"\"]"),function(el){return !(el.getAttribute("data-upw-phone")==="still"&&phone(el));});}'
+		. 'var now=list("now");now.forEach(mark);if(now.length)run();'
+		// After the page: each scene waits, too, until it is within a screen of the window, so a scene further
+		// down never costs the player to a visitor who does not scroll to it.
+		. 'function later(){var els=list("after");if(!els.length)return;'
+		. 'if(!("IntersectionObserver" in window)){els.forEach(mark);run();return;}'
+		. 'var io=new IntersectionObserver(function(en){var any=false;en.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);mark(e.target);any=true;}});if(any)run();},{rootMargin:"100% 0px"});'
+		. 'els.forEach(function(el){io.observe(el);});}'
+		. 'function idle(){if("requestIdleCallback" in window){window.requestIdleCallback(later,{timeout:3000});}else{setTimeout(later,1500);}}'
+		. 'if(document.readyState==="complete"){idle();}else{window.addEventListener("load",idle);}'
+		. '})();';
+
+	echo '<script id="upw-scene-loader">' . $js . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped values above.
+}
+
+/**
+ * Preload hints for the pictures in a scene's opening frame.
+ *
+ * The player draws a scene's pictures, so the browser cannot find them in the page: it learns their
+ * addresses only after the player's script has been fetched, parsed and run. When the scene is the first
+ * thing on the page, its opening picture is usually the largest thing the visitor sees, and it was being
+ * requested seconds late (measured on a phone test: 5.8 s before the request even started). A preload
+ * link tells the browser about it while it is still reading the HTML.
+ *
+ * Only for the FIRST scene on a page (a later one is below the fold and loads as it nears the screen),
+ * only for a scene that starts by itself, and only for pictures shown within the first half second.
+ *
+ * @param array $scene
+ * @return string HTML (link elements; valid in the body).
+ */
+function upw_studio_scene_preload_html( array $scene ) {
+	static $done = false;
+	if ( $done ) {
+		return '';
+	}
+	$done    = true;
+	$trigger = isset( $scene['playback']['trigger'] ) ? $scene['playback']['trigger'] : 'view';
+	if ( 'view' !== $trigger && 'load' !== $trigger ) {
+		return '';
+	}
+	$found = array();
+	$walk  = function ( $layers, $at ) use ( &$walk, &$found ) {
+		foreach ( (array) $layers as $layer ) {
+			if ( ! is_array( $layer ) || count( $found ) >= 2 ) {
+				continue;
+			}
+			$start = $at + ( isset( $layer['start'] ) ? (float) $layer['start'] : 0 );
+			if ( $start > 0.5 || ( isset( $layer['hidden'] ) && $layer['hidden'] ) ) {
+				continue;
+			}
+			if ( isset( $layer['type'], $layer['src'] ) && 'image' === $layer['type'] && is_string( $layer['src'] )
+				&& preg_match( '#^https?://[^\s"\'<>]+\.(?:jpe?g|png|webp|avif)(?:\?[^\s"\'<>]*)?$#i', $layer['src'] ) ) {
+				$found[ $layer['src'] ] = true;
+			}
+			if ( ! empty( $layer['layers'] ) && is_array( $layer['layers'] ) ) {
+				$walk( $layer['layers'], $start );
+			}
+		}
+	};
+	$walk( isset( $scene['layers'] ) ? $scene['layers'] : array(), 0 );
+
+	$html  = '';
+	// The scene's own font stylesheet: the player adds it only once its script has run, and holds
+	// the first frame until the fonts are in, so the browser otherwise finds it two requests late
+	// (page, then player, then stylesheet, then font file). Same address the player will ask for.
+	$fonts = isset( $scene['stage']['fonts'] ) && is_array( $scene['stage']['fonts'] ) ? $scene['stage']['fonts'] : array();
+	$count = 0;
+	foreach ( $fonts as $font ) {
+		if ( $count < 2 && is_array( $font ) && ! empty( $font['href'] ) && is_string( $font['href'] )
+			&& preg_match( '#^https://[^\s"\'<>]+$#', $font['href'] ) ) {
+			$html .= '<link rel="preload" as="style" href="' . esc_url( $font['href'] ) . '">';
+			$count++;
+		}
+	}
+	$first = true;
+	foreach ( array_keys( $found ) as $src ) {
+		$html .= '<link rel="preload" as="image" href="' . esc_url( $src ) . '"' . ( $first ? ' fetchpriority="high"' : '' ) . '>';
+		$first = false;
+	}
+	return $html;
+}
+
+/**
  * The transcript as a visually hidden block (the player keeps it and hides the animated copy from
  * screen readers). Empty for a decorative scene or one without text.
  *
@@ -323,8 +758,23 @@ function upw_studio_scene_transcript_html( array $scene, $headline = '' ) {
 	if ( ! $items ) {
 		return '';
 	}
+	// Headings never skip a level: an act that plays before the scene's headline would open the
+	// block one level too deep (an h3 straight after the page's h1), which screen-reader users
+	// navigating by heading read as a missing section. The first heading is at most the headline's
+	// own level, and each later one at most one deeper than the heading before it.
+	$top  = 0;
+	foreach ( $items as $item ) {
+		if ( $item['level'] && ( ! $top || $item['level'] < $top ) ) {
+			$top = (int) $item['level'];
+		}
+	}
+	$prev = $top - 1;
 	$html = '';
 	foreach ( $items as $item ) {
+		if ( $item['level'] ) {
+			$item['level'] = min( (int) $item['level'], $prev + 1 );
+			$prev          = $item['level'];
+		}
 		if ( ! empty( $item['link'] ) ) {
 			// The real, focusable link; focusing it rings its layer on the stage.
 			$tab   = ! empty( $item['link']['newTab'] ) ? ' target="_blank" rel="noopener"' : '';

@@ -8,3 +8,11 @@
 @media (prefers-reduced-motion: reduce) {
 	.sc-clip-reveal { clip-path: none !important; -webkit-clip-path: none !important; transition: none !important; }
 }
+
+/* 12f — edge reveals and pointer reveal start hidden; the runtime takes over the mask inline. */
+.sc-mask-reveal,
+.sc-pointer-reveal { -webkit-mask-image: linear-gradient(transparent, transparent); mask-image: linear-gradient(transparent, transparent); }
+@media (prefers-reduced-motion: reduce) {
+	.sc-mask-reveal { -webkit-mask-image: none !important; mask-image: none !important; }
+	.sc-mask-reveal .sc-mask-line { display: none !important; }
+}

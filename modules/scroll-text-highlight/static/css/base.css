@@ -9,7 +9,7 @@
 		background-size var(--sth-dur, .5s) ease;
 	will-change: opacity, filter;
 }
-.sc-sth .sth-sp { display: inline-block; white-space: pre; } /* preserved whitespace between spans */
+.sc-sth .sth-sp { display: inline; } /* plain inline space: an inline-block one could not collapse, so a wrapped line began with an indent */
 @media (prefers-reduced-motion: reduce) {
 	.sc-sth .sth-w { transition: none; }
 }

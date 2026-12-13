@@ -22,10 +22,26 @@ $upw_sr_clip_modes = array(
 	'diamond', 'ellipse', 'corner_iris', 'chevron', 'triangle', // shape irises (clip-path)
 	'blinds', 'bars',                          // strip reveals (mask-image)
 );
-$upw_sr_all_modes  = array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve' ) );
+$upw_sr_mask_modes = array( 'scan', 'cloud', 'soft' ); // 12f edge reveals, drawn by the shared runtime
+$upw_sr_all_modes  = array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve', 'pointer' ), $upw_sr_mask_modes );
+
+if ( ! function_exists( 'upw_sr_num' ) ) :
+	/** A trimmed decimal for a data attribute (0.70 → "0.7"). */
+	function upw_sr_num( $v ) {
+		return rtrim( rtrim( number_format( (float) $v, 3, '.', '' ), '0' ), '.' );
+	}
+endif;
+
+if ( ! function_exists( 'upw_sr_add_class' ) ) :
+	function upw_sr_add_class( $attr, $cls ) {
+		$c             = isset( $attr['class'] ) ? trim( (string) $attr['class'] ) : '';
+		$attr['class'] = esc_attr( trim( $c . ' ' . $cls ) );
+		return $attr;
+	}
+endif;
 
 /* 2) Emit the reveal settings onto the element wrapper. */
-add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) use ( $upw_sr_clip_modes ) {
+add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) use ( $upw_sr_clip_modes, $upw_sr_mask_modes ) {
 	if ( ! upw_scroll_reveal_enabled() ) {
 		return $attr;
 	}
@@ -71,6 +87,66 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) use ( $upw_sr_cli
 		return $attr;
 	}
 
+	// ---- Edge reveals: Scan / Cloud cut / Soft edge (12f). The runtime builds the edge texture
+	// and moves it; the wrapper only carries the settings. ----
+	if ( in_array( $mode, $upw_sr_mask_modes, true ) ) {
+		$o    = ( isset( $cr[ $mode ] ) && is_array( $cr[ $mode ] ) ) ? $cr[ $mode ] : array();
+		$attr = upw_sr_add_class( $attr, 'sc-mask-reveal sc-mask--' . $mode );
+
+		$dir  = isset( $o['direction'] ) && in_array( $o['direction'], array( 'up', 'down', 'left', 'right' ), true ) ? $o['direction'] : ( 'scan' === $mode ? 'down' : ( 'cloud' === $mode ? 'up' : 'right' ) );
+		$dflt = array( 'scan' => 1.2, 'cloud' => 1.4, 'soft' => 0.9 );
+		$attr['data-mr-dir']   = $dir;
+		$attr['data-mr-dur']   = esc_attr( upw_sr_num( max( 0.3, min( 3, isset( $o['duration'] ) ? (float) $o['duration'] : $dflt[ $mode ] ) ) ) );
+		$delay = isset( $o['delay'] ) ? max( 0, min( 10, (float) $o['delay'] ) ) : 0;
+		if ( $delay > 0 ) {
+			$attr['data-mr-delay'] = esc_attr( upw_sr_num( $delay ) );
+		}
+		$ease = isset( $o['easing'] ) ? (string) $o['easing'] : 'cubic-bezier(0.22, 1, 0.36, 1)';
+		if ( preg_match( '/^[a-zA-Z0-9\.,\-\(\)\s]+$/', $ease ) ) {
+			$attr['data-mr-ease'] = esc_attr( $ease );
+		}
+		if ( 'scan' === $mode ) {
+			$attr['data-mr-edge'] = esc_attr( max( 20, min( 300, (int) ( $o['band'] ?? 90 ) ) ) );
+			$attr['data-mr-px']   = esc_attr( max( 3, min( 30, (int) ( $o['pixel'] ?? 8 ) ) ) );
+			$line = isset( $o['line'] ) ? trim( (string) $o['line'] ) : '#7df9ff';
+			if ( $line !== '' && preg_match( '/^(#[0-9a-fA-F]{3,8}|rgba?\([0-9\s\.,%]+\))$/', $line ) ) {
+				$attr['data-mr-line'] = esc_attr( $line );
+			}
+		} elseif ( 'cloud' === $mode ) {
+			$attr['data-mr-edge'] = esc_attr( max( 40, min( 400, (int) ( $o['edge'] ?? 200 ) ) ) );
+		} else {
+			$attr['data-mr-edge'] = esc_attr( max( 10, min( 400, (int) ( $o['edge'] ?? 120 ) ) ) );
+		}
+		if ( isset( $o['play'] ) && 'scroll' === $o['play'] ) {
+			$attr['data-mr-scrub'] = '1';
+		} elseif ( isset( $o['replay'] ) && $o['replay'] === 'yes' ) {
+			$attr['data-mr-replay'] = '1';
+		}
+		if ( function_exists( 'upw_anim_use_asset' ) ) {
+			upw_anim_use_asset( 'scroll-reveal', $mode );
+		}
+		return $attr;
+	}
+
+	// ---- Pointer reveal (12f): shown only in a circle around the pointer. ----
+	if ( 'pointer' === $mode ) {
+		$o    = ( isset( $cr['pointer'] ) && is_array( $cr['pointer'] ) ) ? $cr['pointer'] : array();
+		$attr = upw_sr_add_class( $attr, 'sc-pointer-reveal' );
+		$attr['data-pr-r']      = esc_attr( max( 40, min( 400, (int) ( $o['radius'] ?? 140 ) ) ) );
+		$attr['data-pr-soft']   = esc_attr( max( 0, min( 100, (int) ( $o['soft'] ?? 40 ) ) ) );
+		$attr['data-pr-follow'] = esc_attr( upw_sr_num( max( 0.05, min( 1, isset( $o['follow'] ) ? (float) $o['follow'] : 0.2 ) ) ) );
+		if ( isset( $o['leave'] ) && 'stay' === $o['leave'] ) {
+			$attr['data-pr-stay'] = '1';
+		}
+		if ( isset( $o['touch'] ) && 'finger' === $o['touch'] ) {
+			$attr['data-pr-finger'] = '1';
+		}
+		if ( function_exists( 'upw_anim_use_asset' ) ) {
+			upw_anim_use_asset( 'scroll-reveal', 'pointer' );
+		}
+		return $attr;
+	}
+
 	// ---- Clip-path wipe directions. ----
 	if ( ! in_array( $mode, $upw_sr_clip_modes, true ) ) {
 		return $attr;
@@ -96,7 +172,9 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) use ( $upw_sr_cli
 	$css            = implode( '; ', $styles ) . ';';
 	$attr['style']  = esc_attr( $existing_style === '' ? $css : rtrim( $existing_style, '; ' ) . '; ' . $css );
 
-	if ( isset( $o['replay'] ) && $o['replay'] === 'yes' ) {
+	if ( isset( $o['play'] ) && 'scroll' === $o['play'] && ! in_array( $mode, array( 'blinds', 'bars' ), true ) ) {
+		$attr['data-cr-scrub'] = '1'; // tied to the scroll position (12f)
+	} elseif ( isset( $o['replay'] ) && $o['replay'] === 'yes' ) {
 		$attr['data-cr-replay'] = '1';
 	}
 
@@ -136,7 +214,7 @@ if ( function_exists( 'upw_anim_register_assets' ) ) {
 			// Directions have no JS partial (the loader only enqueues a per-style file that EXISTS);
 			// 'pixelate' DOES have static/js/effects/pixelate.js, so it loads only when used.
 			// Every clip/mask mode needs the shared clip runtime; pixelate & dissolve ship their own JS.
-			'js_styles' => array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve' ) ),
+			'js_styles' => array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve', 'pointer' ), $upw_sr_mask_modes ),
 			'js_cfg'    => function () {
 				$cfg = array(
 					'reducedMotion' => ( ! function_exists( 'upw_anim_engine_setting' ) || upw_anim_engine_setting( 'respect_reduced_motion', 'yes' ) !== 'no' ),

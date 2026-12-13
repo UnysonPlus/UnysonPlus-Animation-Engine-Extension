@@ -36,7 +36,18 @@ $vp_h   = '' !== $height ? $height : ( $pinned ? '100vh' : '60vh' );
 $scene_style = 'height:' . ( $pinned ? 'calc(' . $vp_h . ' * ' . rtrim( rtrim( sprintf( '%.3f', $hold ), '0' ), '.' ) . ')' : $vp_h ) . ';';
 if ( $pass ) { $scene_style .= 'pointer-events:none;'; }
 
-echo '<div class="fw-parallax-scene ps--' . esc_attr( $placement ) . '" data-source="' . esc_attr( $source ) . '" data-intensity="' . esc_attr( (string) $intensity ) . '" style="' . esc_attr( $scene_style ) . '" aria-hidden="true">';
+// Let the wrapper-attribute filters stamp their data (the Live Editor's data-fw-item-id, which makes the
+// scene selectable in the editor canvas; Visitor Insights' element id). class/style stay our own.
+$extra = '';
+$wa    = apply_filters( 'sc_build_wrapper_attr', array(), $atts );
+if ( is_array( $wa ) ) {
+	foreach ( $wa as $k => $v ) {
+		if ( in_array( $k, array( 'class', 'style' ), true ) || ! is_scalar( $v ) || ! preg_match( '/^[a-z][a-z0-9_-]*$/i', (string) $k ) ) { continue; }
+		$extra .= ' ' . $k . '="' . esc_attr( (string) $v ) . '"';
+	}
+}
+
+echo '<div' . $extra . ' class="fw-parallax-scene ps--' . esc_attr( $placement ) . '" data-source="' . esc_attr( $source ) . '" data-intensity="' . esc_attr( (string) $intensity ) . '" style="' . esc_attr( $scene_style ) . '" aria-hidden="true">';
 
 if ( $pinned ) { echo '<div class="fw-ps-viewport" style="height:' . esc_attr( $vp_h ) . ';">'; }
 

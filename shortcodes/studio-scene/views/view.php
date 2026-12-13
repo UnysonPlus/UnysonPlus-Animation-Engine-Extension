@@ -67,6 +67,27 @@ if ( function_exists( 'sc_build_wrapper_attr' ) ) {
 	$attr = array( 'class' => 'fw-studio-scene' );
 }
 $attr['data-upw-scene'] = '';
+
+// Loading choices: start after the page has loaded, and/or a still picture instead on phones. Never in the
+// builder or a live editor, where the scene must play at once to be edited.
+$upw_editor      = function_exists( 'fw_is_editor_context' ) && fw_is_editor_context();
+$upw_start_after = ! $upw_editor && isset( $atts['start_loading'] ) && 'after' === $atts['start_loading'];
+$upw_phone_still = ! $upw_editor && isset( $atts['on_phones'] ) && 'still' === $atts['on_phones'];
+$upw_phone_max   = function_exists( 'upw_studio_scene_phone_width' ) ? upw_studio_scene_phone_width( $scene ) : 767;
+$upw_still_html  = function_exists( 'upw_studio_scene_still_html' ) ? upw_studio_scene_still_html( isset( $atts['still_image'] ) ? $atts['still_image'] : null, isset( $atts['still_image_phone'] ) ? $atts['still_image_phone'] : null, $upw_phone_max ) : '';
+if ( ( $upw_start_after || $upw_phone_still ) && function_exists( 'upw_studio_scene_use_loader' ) ) {
+	// Not `data-upw-scene` yet: the player mounts only what carries it, and the loader adds it when it is time.
+	unset( $attr['data-upw-scene'] );
+	$attr['data-upw-scene-wait'] = $upw_start_after ? 'after' : 'now';
+	if ( $upw_phone_still ) {
+		$attr['data-upw-phone']     = 'still';
+		$attr['data-upw-phone-max'] = (string) $upw_phone_max;
+	}
+	upw_studio_scene_use_loader( false );
+} elseif ( function_exists( 'upw_studio_scene_use_loader' ) ) {
+	upw_studio_scene_use_loader( true );
+}
+
 // Pictures and footage load as the scene nears the screen (the player's default) unless this placement says "with the page".
 if ( isset( $atts['media_loading'] ) && 'page' === $atts['media_loading'] ) {
 	$attr['data-upw-load'] = 'page';
@@ -88,7 +109,15 @@ if ( ! $json ) {
 	return;
 }
 
+// Tell the browser about the opening picture now; the player would only ask for it once its script has run.
+// A scene that waits shows its still picture first, so that is what is worth fetching early instead.
+if ( ! $upw_start_after && ! $upw_phone_still ) {
+	echo function_exists( 'upw_studio_scene_preload_html' ) ? upw_studio_scene_preload_html( $scene ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
+}
 echo '<div ' . fw_attr_to_html( $attr ) . '>';
+// The scene's place on the page, so the content below it does not jump when the player starts. The still
+// picture sits inside it; the player removes the place (and the picture) when it takes over.
+echo function_exists( 'upw_studio_scene_place_html' ) ? upw_studio_scene_place_html( $scene, $upw_still_html ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
 echo '<script type="application/json">' . $json . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON, tag-escaped above.
 // The scene's words as plain HTML, for search engines and screen readers (the player keeps this block).
 echo function_exists( 'upw_studio_scene_transcript_html' ) ? upw_studio_scene_transcript_html( $scene ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.

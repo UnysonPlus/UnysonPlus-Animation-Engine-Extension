@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 78" role="img" aria-label="Pointer Reveal">
+  <defs><clipPath id="c"><rect x="40" y="10" width="52" height="44" rx="5"/></clipPath></defs>
+  <rect x="40" y="10" width="52" height="44" rx="5" fill="#7b90ff"/>
+  <defs><radialGradient id="g"><stop offset="0.55" stop-color="#3858e9"/><stop offset="1" stop-color="#3858e9" stop-opacity="0"/></radialGradient></defs>
+  <g clip-path="url(#c)"><circle cx="70" cy="30" r="15" fill="url(#g)"/></g>
+  <path d="M74 34 l0 14 l4 -4 l3 6 l3 -1.5 l-3 -6 l5.5 0 z" fill="#fff" stroke="#1d2b6b" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>
