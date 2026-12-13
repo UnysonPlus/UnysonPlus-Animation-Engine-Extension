@@ -380,6 +380,134 @@ $options = [
 		],
 	],
 
+	/* =============================== PARTS =============================== */
+	// 12h: an exploded view (the model's named parts move apart) and glass parts.
+	// Parts are the model's own objects, matched by the names given in Blender
+	// (or any 3D tool) — the JS reads them when the model loads.
+	'tab_parts' => [
+		'title'   => __( 'Parts', 'fw' ),
+		'type'    => 'tab',
+		'options' => [
+			'group_explode' => [
+				'type'    => 'group',
+				'options' => [
+					'explode_mode' => [
+						'type'    => 'select',
+						'label'   => __( 'Exploded view', 'fw' ),
+						'desc'    => __( 'Moves the model\'s parts apart so visitors see how it is put together. The model needs separate, named parts (objects); a model made of one piece cannot come apart.', 'fw' ),
+						'value'   => 'off',
+						'choices' => [
+							'off'    => __( 'Off', 'fw' ),
+							'scroll' => __( 'On scroll', 'fw' ),
+							'button' => __( 'With a button', 'fw' ),
+							'open'   => __( 'Always apart', 'fw' ),
+						],
+					],
+					'explode_scroll' => [
+						'type'    => 'select',
+						'label'   => __( 'On scroll', 'fw' ),
+						'desc'    => __( 'Used when Exploded view is “On scroll”.', 'fw' ),
+						'value'   => 'apart',
+						'choices' => [
+							'apart' => __( 'Come apart and stay apart', 'fw' ),
+							'peak'  => __( 'Apart in the middle, back together as it leaves', 'fw' ),
+						],
+					],
+					'explode_style' => [
+						'type'    => 'select',
+						'label'   => __( 'How the parts move', 'fw' ),
+						'value'   => 'stack',
+						'choices' => [
+							'stack'  => __( 'Stack in layers (along one direction)', 'fw' ),
+							'spread' => __( 'Spread out from the centre', 'fw' ),
+						],
+					],
+					'explode_axis' => [
+						'type'    => 'select',
+						'label'   => __( 'Direction', 'fw' ),
+						'desc'    => __( 'For “Stack in layers”: the direction the layers lift along.', 'fw' ),
+						'value'   => 'up',
+						'choices' => [
+							'up'    => __( 'Up', 'fw' ),
+							'side'  => __( 'Sideways', 'fw' ),
+							'front' => __( 'Towards the front', 'fw' ),
+						],
+					],
+					'explode_distance' => [
+						'type'       => 'slider',
+						'label'      => __( 'Distance', 'fw' ),
+						'desc'       => __( 'How far the parts move. For layers: the gap between two layers, as a % of the model\'s size in that direction.', 'fw' ),
+						'value'      => 80,
+						'properties' => [ 'min' => 10, 'max' => 400, 'step' => 5 ],
+					],
+					'explode_parts' => [
+						'type'          => 'addable-popup',
+						'label'         => __( 'Parts', 'fw' ),
+						'popup-title'   => __( 'Add / Edit Part', 'fw' ),
+						'size'          => 'small',
+						'desc'          => __( 'Optional. Say which layer each part goes to. Without rows, every part gets its own layer in order. With rows, parts you do not list stay where they are. Several names in one row move together.', 'fw' ),
+						'template'      => '{{- names }}  ·  {{- level }}',
+						'popup-options' => [
+							'names' => [
+								'type'  => 'text',
+								'label' => __( 'Part names', 'fw' ),
+								'desc'  => __( 'The names of the objects in the model, separated by commas (e.g. <code>case, crown</code>). End a name with <code>*</code> to match every part that starts with it (<code>strap*</code>). The names are listed in your browser\'s console when “Show part names” is on.', 'fw' ),
+							],
+							'level' => [
+								'type'       => 'slider',
+								'label'      => __( 'Layer', 'fw' ),
+								'desc'       => __( '0 stays in place; 1, 2, 3… move further each step; negative numbers move the other way (down). For “Spread out from the centre” it multiplies how far the part travels.', 'fw' ),
+								'value'      => 1,
+								'properties' => [ 'min' => -10, 'max' => 10, 'step' => 0.5 ],
+							],
+						],
+					],
+					'explode_label' => [
+						'type'  => 'text',
+						'label' => __( 'Button text', 'fw' ),
+						'desc'  => __( 'For “With a button”. Two labels separated by <code>|</code>: before and after.', 'fw' ),
+						'value' => __( 'Take it apart|Put it back together', 'fw' ),
+					],
+					'explode_fit' => [
+						'type'         => 'switch',
+						'label'        => __( 'Keep the parts in view', 'fw' ),
+						'desc'         => __( 'Frames the camera so the model still fits when it is fully apart (the model looks a little smaller when together).', 'fw' ),
+						'right-choice' => [ 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ],
+						'left-choice'  => [ 'value' => 'no', 'label' => __( 'No', 'fw' ) ],
+						'value'        => 'yes',
+					],
+					'parts_debug' => [
+						'type'         => 'switch',
+						'label'        => __( 'Show part names', 'fw' ),
+						'desc'         => __( 'While you are signed in, lists the model\'s part and material names in the browser console (F12), so you can copy them into the fields here. Turn it off when done.', 'fw' ),
+						'right-choice' => [ 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ],
+						'left-choice'  => [ 'value' => 'no', 'label' => __( 'No', 'fw' ) ],
+						'value'        => 'no',
+					],
+				],
+			],
+			'group_glass' => [
+				'type'    => 'group',
+				'options' => [
+					'glass_parts' => [
+						'type'  => 'text',
+						'label' => __( 'Glass parts', 'fw' ),
+						'desc'  => __( 'Names of parts or materials to turn into glass, separated by commas (e.g. <code>crystal</code> or <code>lens*</code>). Blank = none.', 'fw' ),
+						'value' => '',
+					],
+					'glass_tint' => $upw_model_color( __( 'Glass tint', 'fw' ), '#eef6ff' ),
+					'glass_frost' => [
+						'type'       => 'slider',
+						'label'      => __( 'Frosted', 'fw' ),
+						'desc'       => __( '0 = clear glass, 100 = fully frosted.', 'fw' ),
+						'value'      => 5,
+						'properties' => [ 'min' => 0, 'max' => 100, 'step' => 5 ],
+					],
+				],
+			],
+		],
+	],
+
 	/* ======================= SCROLL CHOREOGRAPHY ======================= */
 	'tab_scroll' => [
 		'title'   => __( 'Scroll Choreography', 'fw' ),

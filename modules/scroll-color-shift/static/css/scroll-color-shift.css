@@ -1,7 +1,32 @@
-/* Scroll Color Shift — the runtime toggles body.upw-cs-on and animates its bg/text colour. */
-body.upw-cs-on {
-	transition: background-color var(--cs-dur, .6s) ease, color var(--cs-dur, .6s) ease;
+/* Scroll Color Shift — the runtime toggles body.upw-cs-on (page scope) or .upw-cs-self on a section
+   (Chapters, "this section only") and sets its colours; these ease them. --color-primary only
+   animates where the runtime could register it as a <color>; elsewhere the accent switches at once. */
+body.upw-cs-on,
+.upw-cs-self,
+.upw-cs-paint {
+	transition: background-color var(--cs-dur, .6s) ease, color var(--cs-dur, .6s) ease, --color-primary var(--cs-dur, .6s) ease;
+}
+/* Headings take their colour from --h1..6-color, which do not animate: ease the computed colour instead. */
+body.upw-cs-on :is(h1, h2, h3, h4, h5, h6),
+.upw-cs-self :is(h1, h2, h3, h4, h5, h6) {
+	transition: color var(--cs-dur, .6s) ease;
+}
+/* A theme usually colours headings, paragraphs and links with its own rules, which a body colour
+   cannot reach: inside the marked sections (page scope: every page-scope section, since they all
+   sit on the current page colour; section scope: that section) the chapter's text and accent win.
+   Content inside a box with its own background (a tab panel, card, accordion, icon box, pricing
+   table, slide image) keeps the theme's colours, which were chosen for that box. */
+body.upw-cs-has-text .sc-colorshift:not(.upw-cs-self) :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, figcaption, .heading-title, .heading-subtitle):not(:where(.tab-content, .card, .fw-accordion, .accordion, .icon-box, .fw-icon-box, .pricing-table, .fw-pricing, .comparison-table) *),
+.upw-cs-self.upw-cs-has-text :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, figcaption, .heading-title, .heading-subtitle):not(:where(.tab-content, .card, .fw-accordion, .accordion, .icon-box, .fw-icon-box, .pricing-table, .fw-pricing, .comparison-table) *) {
+	color: var(--upw-cs-text);
+}
+body.upw-cs-has-accent .sc-colorshift:not(.upw-cs-self) a:not(.btn):not([class*="button"]):not([class*="splide"]):not(:where(.tab-content, .card, .fw-accordion, .accordion, .icon-box, .fw-icon-box, .pricing-table, .fw-pricing, .comparison-table) *),
+.upw-cs-self.upw-cs-has-accent a:not(.btn):not([class*="button"]):not([class*="splide"]):not(:where(.tab-content, .card, .fw-accordion, .accordion, .icon-box, .fw-icon-box, .pricing-table, .fw-pricing, .comparison-table) *),
+body.upw-cs-has-accent .sc-colorshift:not(.upw-cs-self) :is(.heading-overline, .overline),
+.upw-cs-self.upw-cs-has-accent :is(.heading-overline, .overline) {
+	color: var(--upw-cs-accent);
 }
 @media (prefers-reduced-motion: reduce) {
-	body.upw-cs-on { transition: none; }
+	body.upw-cs-on, .upw-cs-self, .upw-cs-paint,
+	body.upw-cs-on :is(h1, h2, h3, h4, h5, h6), .upw-cs-self :is(h1, h2, h3, h4, h5, h6) { transition: none; }
 }

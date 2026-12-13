@@ -240,6 +240,49 @@ if ( ! function_exists( 'sc_model_viewer_render' ) ) {
 			) );
 		}
 
+		// --- Parts (12h): exploded view + glass parts. The JS reads the model's own
+		// part names on load and moves / restyles the matching ones. ---
+		$explode_mode = (string) sc_get( 'explode_mode', $atts, 'off' );
+		if ( ! in_array( $explode_mode, array( 'off', 'scroll', 'button', 'open' ), true ) ) {
+			$explode_mode = 'off';
+		}
+		$glass_names = trim( (string) sc_get( 'glass_parts', $atts, '' ) );
+		$parts_debug = sc_get( 'parts_debug', $atts, 'no' ) === 'yes' && is_user_logged_in();
+		$parts_json  = '';
+		if ( $explode_mode !== 'off' || $glass_names !== '' || $parts_debug ) {
+			$rows     = array();
+			$rows_raw = sc_get( 'explode_parts', $atts, array() );
+			if ( is_array( $rows_raw ) ) {
+				foreach ( $rows_raw as $r ) {
+					$names = isset( $r['names'] ) ? array_values( array_filter( array_map( 'trim', explode( ',', (string) $r['names'] ) ), 'strlen' ) ) : array();
+					if ( $names ) {
+						$rows[] = array( 'n' => $names, 'l' => (float) ( isset( $r['level'] ) ? $r['level'] : 1 ) );
+					}
+				}
+			}
+			$labels = explode( '|', (string) sc_get( 'explode_label', $atts, __( 'Take it apart|Put it back together', 'fw' ) ) );
+			$tint   = function_exists( 'sc_color_to_css' )
+				? sc_color_to_css( sc_get( 'glass_tint', $atts, '' ), '#eef6ff', true )
+				: '#eef6ff';
+			$style_x = (string) sc_get( 'explode_style', $atts, 'stack' );
+			$axis_x  = (string) sc_get( 'explode_axis', $atts, 'up' );
+			$parts_json = wp_json_encode( array(
+				'mode'   => $explode_mode,
+				'scroll' => sc_get( 'explode_scroll', $atts, 'apart' ) === 'peak' ? 'peak' : 'apart',
+				'style'  => $style_x === 'spread' ? 'spread' : 'stack',
+				'axis'   => in_array( $axis_x, array( 'up', 'side', 'front' ), true ) ? $axis_x : 'up',
+				'dist'   => max( 10, min( 400, (float) sc_get( 'explode_distance', $atts, 80 ) ) ),
+				'rows'   => $rows,
+				'fit'    => sc_get( 'explode_fit', $atts, 'yes' ) === 'yes',
+				'open'   => trim( $labels[0] ) !== '' ? trim( $labels[0] ) : __( 'Take it apart', 'fw' ),
+				'close'  => isset( $labels[1] ) && trim( $labels[1] ) !== '' ? trim( $labels[1] ) : __( 'Put it back together', 'fw' ),
+				'glass'  => $glass_names !== '' ? array_values( array_filter( array_map( 'trim', explode( ',', $glass_names ) ), 'strlen' ) ) : array(),
+				'tint'   => $tint,
+				'frost'  => max( 0, min( 100, (float) sc_get( 'glass_frost', $atts, 5 ) ) ) / 100,
+				'debug'  => $parts_debug,
+			) );
+		}
+
 		// --- Wrapper: height + solid background via CSS vars. ---
 		$height = trim( (string) sc_get( 'height', $atts, '520' ) );
 		$style  = '';
@@ -280,6 +323,9 @@ if ( ! function_exists( 'sc_model_viewer_render' ) ) {
 		$attr['style'] = ( isset( $attr['style'] ) && $attr['style'] !== '' ? rtrim( $attr['style'], ';' ) . ';' : '' ) . $style;
 		if ( $variants_show ) {
 			$attr['data-variants'] = '1';
+		}
+		if ( $parts_json !== '' ) {
+			$attr['data-parts'] = $parts_json; // fw_attr_to_html escapes it
 		}
 		if ( $choreo_on ) {
 			$z    = (int) sc_get( 'choreo_layer', $atts, 2 );

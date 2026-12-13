@@ -48,6 +48,24 @@ lazy-load, off-screen pausing, embedded-clip playback and AR — so our code sta
 - `static/css/model-viewer.css` — sizes the element (`--model-h`), solid bg (`--model-bg`),
   progress bar, and the `.is-unsupported` poster fallback.
 
+## Parts (12h): exploded view + glass
+
+- `options.php` tab **Parts**: `explode_mode` (off · scroll · button · open), `explode_scroll` (apart · peak),
+  `explode_style` (stack · spread), `explode_axis` (up · side · front), `explode_distance` (10–400 %),
+  `explode_parts` (addable-popup rows `{names, level}`), `explode_label` (`before|after`), `explode_fit`,
+  `parts_debug`; group glass: `glass_parts`, `glass_tint`, `glass_frost`.
+- `view.php` passes them as one `data-parts` JSON on the wrapper (`mode, scroll, style, axis, dist, rows[{n,l}],
+  fit, open, close, glass[], tint, frost, debug`). `debug` only for signed-in users.
+- JS `initParts()` runs on `load`. `<model-viewer>` has no public node API, so it reaches the three.js scene through
+  the element's own `Symbol(scene)` property (`ModelScene`; `._model` is the glTF root) — tied to the pinned 3.5.x
+  bundle, re-check when the vendor file is updated. A **part** is a direct child of the model root after skipping
+  single wrapper nodes. Offsets are in that node's space; `sc.queueRender()` redraws, `sc.updateShadow()` refreshes
+  the ground shadow (throttled). `explode_fit` applies the fully-apart pose, awaits `mv.updateFraming()`, then starts.
+- Name matching ignores case, spaces and `_ . - : / [ ]` (the glTF loader rewrites some), accepts a Blender `.001`
+  suffix, and a trailing `*` is a prefix match.
+- Glass is always see-through + reflections (`transparent`, low opacity, `depthWrite:false`, `transmission = 0`):
+  the bundled renderer draws glTF transmission as an opaque white disc.
+
 ## Gotchas
 
 - **`.glb` uploads**: WordPress blocks the `model/gltf-binary` mime by default, so the **Model

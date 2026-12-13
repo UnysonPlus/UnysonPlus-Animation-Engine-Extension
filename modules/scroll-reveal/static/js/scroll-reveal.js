@@ -21,52 +21,21 @@
 	var items = [];
 
 	/*
-	 * How far BELOW the fold an element starts revealing, as a fraction of the viewport.
+	 * Where on the screen a reveal starts, as a fraction of the viewport height from the top:
+	 * 1 = the moment the element's top edge comes up over the bottom of the screen.
 	 *
-	 * This used to be 0.88 — the reveal only began once the element was almost entirely on
-	 * screen. With a wipe of any real length that is too late to be invisible: the reader
-	 * arrives at the section, finds a blank box where the picture goes, and watches it open.
-	 * It reads as an image that has not loaded, which is the one thing a reveal must never
-	 * look like. Measured on a real page at the shipped 1.3s duration, an element was still
-	 * only about a quarter open by the time it was fully in view.
-	 *
-	 * 1.6 was chosen by measurement rather than taste. Sweeping it on a real page, counting
-	 * how open each image was at the moment a reader's eye would land on it: 0.88 left 9 of
-	 * 46 samples under a quarter open (i.e. looking broken); 1.25 left 3; 1.6 left none,
-	 * while still catching 17 of 46 mid-wipe so the effect is plainly visible. Going further
-	 * buys nothing and costs the animation — at 2.5 nearly every element is already fully
-	 * open before it is seen, so the reveal may as well not exist. `lead` overrides it.
+	 * This used to be a "lead" BELOW the fold (1.6 viewports, then 1 + duration x 1.1), meant to
+	 * have the wipe finished before the reader arrived so an opening box never looked like an
+	 * image still loading. In practice that ran every reveal off-screen: scrolling DOWN a page,
+	 * each card was already fully open when it appeared, and the effect was only ever seen when
+	 * scrolling back UP (replay re-hides a card above the fold and plays it again as it comes
+	 * down into view). A reveal nobody sees on the way down is not a reveal, so it now starts
+	 * as the element enters the screen, where the reader watches it open, and it is never a
+	 * blank box waiting on screen for a trigger either. `cfg.lead` still overrides it.
 	 */
-	var LEAD = typeof cfg.lead === 'number' ? cfg.lead : 1.6;
-
-	/*
-	 * How many viewport-heights of scrolling a reader covers per second. Used only to turn
-	 * an element's own wipe duration into runway, so the figure just needs to be the right
-	 * order of magnitude for an unhurried scroll, not exact.
-	 */
-	var VH_PER_SEC = typeof cfg.scrollRate === 'number' ? cfg.scrollRate : 1.1;
-
-	/*
-	 * Runway has to scale with the wipe, or a long duration re-creates the blank.
-	 *
-	 * A fixed lead buys a fixed amount of time, but the time NEEDED is the duration itself:
-	 * a 1.3s wipe wants roughly twice the head start of a 0.6s one. Holding the lead
-	 * constant meant a page that had raised its durations still showed a half-open image on
-	 * arrival - better than before, but still reading as something that had not loaded.
-	 * Deriving the lead per element from its own computed duration fixes every duration at
-	 * once, including ones nobody has chosen yet.
-	 *
-	 * The ceiling is the honest part of this: past about 2s of wipe the element would have
-	 * to start revealing so far down that nobody ever sees it animate. We cap the runway
-	 * there rather than pretend, and the real answer for a wipe that long is a shorter one.
-	 */
-	function leadFor(el) {
-		if (typeof cfg.lead === 'number') return cfg.lead; // explicit override wins
-		var d = 0;
-		try { d = parseFloat(getComputedStyle(el).transitionDuration) || 0; } catch (e) {}
-		if (!(d > 0)) d = 0.7; // the CSS default, if the duration cannot be read
-		return 1 + Math.min(d, 2) * VH_PER_SEC;
-	}
+	var START = typeof cfg.lead === 'number' ? cfg.lead : 1;
+	function leadFor() { return START; }
+	window.upwScrollRevealStart = START; // shared with the mask reveals below
 
 	/* Decide which elements are close enough to the viewport to start revealing.
 	 *
@@ -85,17 +54,17 @@
 			var el = items[i].el;
 			if (!document.documentElement.contains(el)) { inView.push(null); continue; }
 			var r = el.getBoundingClientRect(); // layout box - unaffected by clip-path
-			inView.push(r.top < vh * items[i].lead && r.bottom > vh * 0.06);
+			inView.push(r.top < vh * items[i].lead && r.bottom > vh * 0.06 ? true : (r.top >= vh || r.bottom <= 0 ? 'out' : false));
 		}
 		// Pass 2 - writes only. Backwards so removing an item cannot disturb the indexes still to come.
 		for (i = items.length - 1; i >= 0; i--) {
 			if (inView[i] === null) { items.splice(i, 1); continue; } // self-clean on builder re-render
 			var it = items[i];
-			if (inView[i]) {
+			if (inView[i] === true) {
 				it.el.classList.add('is-in');
 				if (!it.replay) { items.splice(i, 1); }
-			} else if (it.replay) {
-				it.el.classList.remove('is-in');
+			} else if (inView[i] === 'out' && it.replay) {
+				it.el.classList.remove('is-in'); // re-arm only once wholly off-screen, never while seen
 			}
 		}
 	}
@@ -266,7 +235,7 @@
 		this.ease = easing(d.mrEase);
 		this.scrub = d.mrScrub === '1';
 		this.replay = d.mrReplay === '1';
-		this.lead = 1 + Math.min(this.dur / 1000, 2) * 1.1; // same runway rule as the wipes above
+		this.lead = window.upwScrollRevealStart || 1; // starts on screen, like the wipes above
 		this.p = -1; this.t0 = 0; this.state = 'idle';
 		this.img = edgeImage(this.style, this.dir, this.E, Math.max(3, parseInt(d.mrPx, 10) || 8), seed);
 		setMask(el, 'image', this.img.url + ', linear-gradient(#000, #000)');

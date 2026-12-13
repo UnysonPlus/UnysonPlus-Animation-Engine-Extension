@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 78" role="img" aria-label="Chapters">
+  <rect x="22" y="14" width="26" height="40" rx="3" fill="#0d181a"/>
+  <rect x="53" y="14" width="26" height="40" rx="3" fill="#3858e9"/>
+  <rect x="84" y="14" width="26" height="40" rx="3" fill="#bcd3f7"/>
+  <rect x="27" y="22" width="12" height="3" rx="1.5" fill="#2ad38b"/>
+  <rect x="58" y="22" width="12" height="3" rx="1.5" fill="#ffffff"/>
+  <rect x="89" y="22" width="12" height="3" rx="1.5" fill="#3858e9"/>
+  <circle cx="57" cy="64" r="3" fill="#cbd5e1"/>
+  <circle cx="66" cy="64" r="3" fill="#3858e9"/>
+  <circle cx="75" cy="64" r="3" fill="#cbd5e1"/>
+</svg>
