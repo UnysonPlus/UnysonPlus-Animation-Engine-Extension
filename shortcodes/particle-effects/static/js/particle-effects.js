@@ -439,6 +439,123 @@
 		}
 	};
 
+	/*
+	 * Light Path: a stream of light along a path down the element. Its head follows the scroll: it sits on the furthest
+	 * point of the path that is still above the middle of the screen, so the light leads the visitor down the page.
+	 * The path is sampled once (make) into points with their arc length; everything else is looked up on it.
+	 */
+	function pathPoints(s) {
+		var pts = [], N = 420, i, q, sw = s.swing, T = s.turns;
+		if (s.shape === 'custom' && s.d) {
+			try {
+				var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), el = document.createElementNS(NS, 'path');
+				svg.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
+				el.setAttribute('d', s.d);
+				svg.appendChild(el);
+				document.body.appendChild(svg);
+				var len = el.getTotalLength();
+				for (i = 0; i <= N && len > 0; i++) {
+					var pt = el.getPointAtLength(i / N * len);
+					pts.push([pt.x / 100 * s.w, pt.y / 100 * s.h]);
+				}
+				svg.parentNode.removeChild(svg);
+			} catch (e) { pts = []; }
+			if (pts.length > 2) { return pts; }
+		}
+		var top = 0.03, span = 0.94;
+		for (i = 0; i <= N; i++) {
+			q = i / N;
+			var X, Y = top + span * q;
+			if (s.shape === 'zigzag') {
+				X = 0.5 + sw * (2 / Math.PI) * Math.asin(0.97 * Math.sin(q * T * Math.PI));
+			} else if (s.shape === 'loops') {
+				// A stretched cycloid down the page: it curls into a loop at every bend.
+				var th = q * T * TAU;
+				Y = q - 1.7 * Math.sin(th) / (T * TAU);
+				X = 0.5 + sw * Math.sin(th) * 0.9;
+			} else if (s.shape === 'straight') {
+				X = 0.5 + Math.sin(q * Math.PI * 1.5) * 0.015;
+			} else {
+				X = 0.5 + sw * Math.sin(q * T * Math.PI);
+			}
+			pts.push([X, Y]);
+		}
+		if (s.shape === 'loops') {
+			var lo = Infinity, hi = -Infinity;
+			pts.forEach(function (p) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); });
+			pts.forEach(function (p) { p[1] = top + span * (p[1] - lo) / (hi - lo || 1); });
+		}
+		return pts.map(function (p) { return [p[0] * s.w, p[1] * s.h]; });
+	}
+
+	FX.path = {
+		make: function (s) {
+			var R = s.R, pts = pathPoints(s), L = [0], i;
+			for (i = 1; i < pts.length; i++) { L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); }
+			s.pts = pts; s.L = L; s.total = L[L.length - 1] || 1;
+			s.p = many(s, 1000 * s.n, function () {
+				return { u: R(), off: bell(R), v: 0.6 + R() * 0.8, w: R() * TAU, z: 0.4 + R() * R() * 1.6, c: R() };
+			});
+			if (s.head == null) { s.head = -1; }
+		},
+		/** The point at arc length a (clamped): left in s.ax, s.ay, with the unit normal in s.nx, s.ny. */
+		at: function (s, a) {
+			var L = s.L, lo = 0, hi = L.length - 1;
+			a = clamp(a, 0, s.total);
+			while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (L[mid] < a) { lo = mid; } else { hi = mid; } }
+			var A = s.pts[lo], B = s.pts[hi], k = (a - L[lo]) / ((L[hi] - L[lo]) || 1), dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1;
+			s.ax = A[0] + dx * k; s.ay = A[1] + dy * k; s.nx = -dy / d; s.ny = dx / d;
+		},
+		/** How far along the path the head belongs: the longest stretch whose points are all above line y. */
+		target: function (s, y) {
+			var best = 0, pts = s.pts;
+			for (var i = 0; i < pts.length; i++) { if (pts[i][1] > y) { break; } best = s.L[i]; }
+			return best;
+		},
+		draw: function (s, t) {
+			var x = s.x, self = FX.path, i, a;
+			var want = s.still ? s.total : self.target(s, (window.innerHeight || s.h) * 0.55 - s.el.getBoundingClientRect().top);
+			// The head glides to its place rather than jumping with every scroll step.
+			if (s.head < 0 || s.still) { s.head = want; } else { s.head += (want - s.head) * (1 - Math.exp(-(s.dt || 0.016) * 4)); }
+			var head = s.head, fade = 1 - s.out, W = s.width * (s.small ? 0.7 : 1);
+			var from = s.trail === 'comet' ? Math.max(0, head - Math.min(s.total * 0.3, Math.max(240, s.h * 0.25))) : 0, span = head - from;
+			x.lineCap = x.lineJoin = 'round';
+			var line = function (a0, a1, alpha, widths, color) {
+				if (a1 - a0 < 2) { return; }
+				x.beginPath();
+				for (a = a0; a < a1; a += 6) { self.at(s, a); if (a === a0) { x.moveTo(s.ax, s.ay); } else { x.lineTo(s.ax, s.ay); } }
+				self.at(s, a1); x.lineTo(s.ax, s.ay);
+				x.strokeStyle = 'rgb(' + s.ramp[color] + ')';
+				for (var g = 0; g < widths.length; g++) { x.globalAlpha = alpha[g] * fade; x.lineWidth = widths[g]; x.stroke(); }
+			};
+			// The way ahead: a faint thread.
+			if (s.ahead) { line(head, s.total, [0.12], [1.2 * s.unit], STEPS - 2); }
+			// The lit way: a soft glow under the particles.
+			if (span > 2) { line(from, head, s.glow ? [0.05, 0.07, 0.22] : [0.28], s.glow ? [W * 2.2, W * 1.1, 1.6] : [Math.max(1.5, W * 0.18)], Math.round(STEPS / 3)); }
+			// The stream: particles flow towards the head, thicker and brighter near it.
+			var n = s.count(s.p.length), rate = 150 / Math.max(span, 300);
+			for (i = 0; i < n && span > 2; i++) {
+				var p = s.p[i], u = fract(p.u + t * rate * p.v), pos = from + u * span, near = u;
+				self.at(s, pos);
+				var spread = W * (0.25 + 0.75 * near) * 0.5, side = p.off * spread + Math.sin(t * 1.3 * p.v + p.w) * spread * 0.25;
+				place(s, p, s.ax + s.nx * side, s.ay + s.ny * side);
+				var alpha = s.trail === 'comet' ? Math.pow(near, 1.6) : 0.25 + 0.75 * Math.pow(near, 2);
+				stamp(s, s.px, s.py, p.z * s.size * 1.9 * s.unit * (0.6 + 0.6 * near), (pos / s.total) * STEPS * 0.8 + p.c * 2.4, alpha * Math.min(1, u * 12) * fade);
+			}
+			// The head: a bright light with a few sparks round it.
+			if (head > 1) {
+				self.at(s, head);
+				var hx = s.ax, hy = s.ay, pulse = 0.85 + 0.15 * Math.sin(t * 3);
+				stamp(s, hx, hy, W * 1.6 * pulse, 0, 0.9 * fade);
+				stamp(s, hx, hy, W * 0.6, 0, fade);
+				for (i = 0; i < 14; i++) {
+					var ang = i * 2.4 + t * (0.6 + (i % 3) * 0.3), r = W * (0.5 + (i % 5) * 0.32) * (0.8 + 0.2 * Math.sin(t * 2 + i));
+					stamp(s, hx + Math.cos(ang) * r, hy + Math.sin(ang) * r, s.size * 2.2 * s.unit, i % STEPS, 0.7 * fade);
+				}
+			}
+		}
+	};
+
 	/* ------------------------------------------------------------ one element ------------------------------------------------------------ */
 	function init(el) {
 		var canvas = el.querySelector('.sc-ptcl__canvas'), s;

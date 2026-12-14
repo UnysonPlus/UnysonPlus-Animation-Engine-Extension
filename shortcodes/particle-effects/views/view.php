@@ -17,7 +17,7 @@ if ( ! function_exists( 'sc_get' ) ) {
 if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 	/** Renders the Particle Effects element: a canvas layer plus its settings as JSON for particle-effects.js. */
 	function sc_particle_effects_render( $atts ) {
-		$effects = array( 'vortex', 'halo', 'dandelion', 'filaments', 'storm', 'embers', 'words' );
+		$effects = array( 'vortex', 'halo', 'dandelion', 'filaments', 'storm', 'embers', 'words', 'path' );
 		$effect  = (string) sc_get( 'effect/style', $atts, 'vortex' );
 		if ( ! in_array( $effect, $effects, true ) ) { $effect = 'vortex'; }
 
@@ -76,6 +76,22 @@ if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 					if ( $src ) { $urls[] = esc_url_raw( $src ); }
 				}
 				$config += array( 'images' => array_slice( $urls, 0, 40 ), 'imgSize' => $num( $p . 'img_size', 130, 40, 320 ), 'radiusPx' => $num( $p . 'radius', 10, 0, 60 ) );
+				break;
+			case 'path':
+				$shape = (string) sc_get( $p . 'shape', $atts, 'wave' );
+				$trail = (string) sc_get( $p . 'trail', $atts, 'grow' );
+				// Only the characters of SVG path data: nothing else from the field reaches the page.
+				$d = preg_replace( '/[^MmLlHhVvCcSsQqTtAaZz0-9eE.,\-\s]/', '', (string) sc_get( $p . 'custom', $atts, '' ) );
+				$config += array(
+					'shape' => in_array( $shape, array( 'wave', 'zigzag', 'loops', 'straight', 'custom' ), true ) ? $shape : 'wave',
+					'turns' => (int) $num( $p . 'turns', 3, 1, 8 ),
+					'swing' => $num( $p . 'swing', 30, 5, 45 ) / 100,
+					'd'     => substr( trim( preg_replace( '/\s+/', ' ', $d ) ), 0, 4000 ),
+					'trail' => $trail === 'comet' ? 'comet' : 'grow',
+					'width' => $num( $p . 'width', 18, 2, 80 ),
+					'ahead' => sc_get( $p . 'ahead', $atts, 'yes' ) !== 'no',
+				);
+				if ( $config['shape'] === 'custom' && $config['d'] === '' ) { $config['shape'] = 'wave'; }
 				break;
 			case 'words':
 				$text   = trim( wp_strip_all_tags( (string) sc_get( $p . 'text', $atts, __( 'Hello', 'fw' ) ) ) );
