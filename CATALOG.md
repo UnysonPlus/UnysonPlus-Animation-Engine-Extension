@@ -93,6 +93,15 @@ lives in the **shortcodes** extension core, available even with the engine off).
 
 ---
 
+## Effects library (builder, 12j)
+
+A curated list of ready-made effects in the page builder's toolbar (`includes/effects-library.php`, filter
+`upw_effects_library`). It holds **presets of the elements above, never new effects**: light-path · particle-vortex ·
+light-filaments · particle-words (particle-effects) · black-hole · clouds (webgl-object) · exploded-view
+(interactive-reveal, bundled demo-gadget pack) · flip-cards (flip-card module on image-box) · image-trail ·
+hover-image-list. An entry joins only if it works on a phone, has a reduced-motion version and stays within the
+performance budget; its card states all three. Add a new entry here and in the PHP list when an effect passes.
+
 ## Quick "is it already covered?" checklist
 
 - **Pointer-following / cursor-reactive on an element** → hover (43) or physics pointer effects.

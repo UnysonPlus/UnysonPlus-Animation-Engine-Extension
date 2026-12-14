@@ -48,6 +48,8 @@ class FW_Extension_Animation_Engine extends FW_Extension {
 
 		// Product Builder: signs its prices and puts finished builds in the WooCommerce cart.
 		require_once dirname( __FILE__ ) . '/includes/product-builder-cart.php';
+		// Effects Library (12j): the curated, ready-made effects opened from the page builder's toolbar.
+		if ( is_admin() ) { require_once dirname( __FILE__ ) . '/includes/effects-library.php'; }
 
 		// `gallery-3d-preview` option type: a live, in-modal preview of the Motion Gallery designs
 		// (admin-only; value-less — renders nothing on the front end). Registered on the option-types
