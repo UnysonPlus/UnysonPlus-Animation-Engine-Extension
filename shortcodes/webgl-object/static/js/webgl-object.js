@@ -548,6 +548,10 @@
 				initCamera: function (cam) { cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(0, camY, orbitR); },
 				frame: function (cam, prog, t, px, py) {
 					var th = prog * sweep + px * 0.3;
+					// A tall canvas (a phone) sees less across than up: widen the view so the scene fits the width too
+					// (moving the camera back would push it into the depth fog).
+					var fov = cam.aspect && cam.aspect < 0.9 ? Math.min(100, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * 0.9 / cam.aspect) * 180 / Math.PI) : 50;
+					if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
 					cam.position.set(Math.sin(th) * orbitR, camY + (-py * 0.5), Math.cos(th) * orbitR);
 					cam.lookAt(0, 0, 0);
 					if (pivot && spin && !REDUCE) { pivot.rotation.y = t * spin * 0.5; }
