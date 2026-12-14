@@ -5713,10 +5713,85 @@
 	function hoMul( a, b ) { var c = []; for ( var i = 0; i < 3; i++ ) { for ( var j = 0; j < 3; j++ ) { var s = 0; for ( var k = 0; k < 3; k++ ) { s += a[ 3 * i + k ] * b[ 3 * k + j ]; } c[ 3 * i + j ] = s; } } return c; }
 	function hoMulV( m, v ) { return [ m[0]*v[0]+m[1]*v[1]+m[2]*v[2], m[3]*v[0]+m[4]*v[1]+m[5]*v[2], m[6]*v[0]+m[7]*v[1]+m[8]*v[2] ]; }
 	function hoBasis( p ) { var m = [ p[0], p[2], p[4], p[1], p[3], p[5], 1, 1, 1 ], v = hoMulV( hoAdj( m ), [ p[6], p[7], 1 ] ); return hoMul( m, [ v[0], 0, 0, 0, v[1], 0, 0, 0, v[2] ] ); }
-	function hoMatrix( w, h, q ) { // q = [tlx,tly, trx,try, blx,bly, brx,bry]
+	function hoH( w, h, q ) { // q = [tlx,tly, trx,try, blx,bly, brx,bry] → 3×3 homography, row-major
 		var t = hoMul( hoBasis( q ), hoAdj( hoBasis( [ 0, 0, w, 0, 0, h, w, h ] ) ) );
 		for ( var i = 0; i < 9; i++ ) { t[ i ] = t[ i ] / t[ 8 ]; }
+		return t;
+	}
+	function hoMatrix( w, h, q ) {
+		var t = hoH( w, h, q );
 		return 'matrix3d(' + [ t[0], t[3], 0, t[6], t[1], t[4], 0, t[7], 0, 0, 1, 0, t[2], t[5], 0, t[8] ].join( ',' ) + ')';
+	}
+	/* 3D flight: each card's drawn corners + the stage's perspective camera give the card's real pose (where it
+	 * stands and how it is turned). Between the two designs the copy's centre travels and its rotation turns
+	 * (quaternion slerp), so a tilted card turns in 3D to its new angle instead of shearing flat. */
+	function hoNorm( v ) { var l = Math.sqrt( v[0]*v[0] + v[1]*v[1] + v[2]*v[2] ) || 1; return [ v[0]/l, v[1]/l, v[2]/l ]; }
+	function hoCross( a, b ) { return [ a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0] ]; }
+	// The perspective camera a card is drawn with: its nearest ancestor with a CSS perspective, in box px.
+	function hoCam( c, stop, br, memo ) {
+		for ( var n = c.parentNode; n && n !== stop && n.nodeType === 1; n = n.parentNode ) {
+			if ( memo.has( n ) ) { return memo.get( n ); }
+			var cs = getComputedStyle( n ), P = parseFloat( cs.perspective );
+			if ( P > 0 ) {
+				var o = ( cs.perspectiveOrigin || '' ).split( ' ' ), r = n.getBoundingClientRect();
+				var cam = { f: P, cx: r.left - br.left + ( parseFloat( o[0] ) || 0 ), cy: r.top - br.top + ( parseFloat( o[1] ) || 0 ) };
+				memo.set( n, cam ); return cam;
+			}
+		}
+		return null;
+	}
+	// Pose of a w×h card drawn at corners q, seen by camera cam. null when the corners don't fit a rigid card.
+	function hoPose( x, cam ) {
+		var H = hoH( x.w, x.h, x.q ), f = cam.f, cx = cam.cx, cy = cam.cy;
+		var M = [ ( H[0]-cx*H[6] )/f, ( H[1]-cx*H[7] )/f, ( H[2]-cx*H[8] )/f, ( H[3]-cy*H[6] )/f, ( H[4]-cy*H[7] )/f, ( H[5]-cy*H[8] )/f, H[6], H[7], H[8] ];
+		var a1 = [ M[0], M[3], M[6] ], a2 = [ M[1], M[4], M[7] ], a3 = [ M[2], M[5], M[8] ];
+		var mu = Math.sqrt( Math.sqrt( a1[0]*a1[0]+a1[1]*a1[1]+a1[2]*a1[2] ) * Math.sqrt( a2[0]*a2[0]+a2[1]*a2[1]+a2[2]*a2[2] ) );
+		if ( ! ( mu > 0 ) ) { return null; }
+		if ( a3[2] < 0 ) { mu = -mu; }
+		var t = [ a3[0]/mu, a3[1]/mu, a3[2]/mu ];
+		if ( t[2] <= 1 ) { return null; }
+		var r1 = hoNorm( [ a1[0]/mu, a1[1]/mu, a1[2]/mu ] ), r2 = [ a2[0]/mu, a2[1]/mu, a2[2]/mu ];
+		var d = r2[0]*r1[0] + r2[1]*r1[1] + r2[2]*r1[2];
+		r2 = hoNorm( [ r2[0]-d*r1[0], r2[1]-d*r1[1], r2[2]-d*r1[2] ] );
+		var r3 = hoCross( r1, r2 ), p = { r1: r1, r2: r2, r3: r3, w: x.w, h: x.h };
+		p.c = [ t[0] + ( x.w*r1[0] + x.h*r2[0] )/2, t[1] + ( x.w*r1[1] + x.h*r2[1] )/2, t[2] + ( x.w*r1[2] + x.h*r2[2] )/2 ];
+		// Check: the rigid card must land on the drawn corners (within 1.5px), or the swap would jump.
+		var err = 0, k = 0;
+		[ [ 0, 0 ], [ x.w, 0 ], [ 0, x.h ], [ x.w, x.h ] ].forEach( function ( uv ) {
+			var P3 = [ t[0]+uv[0]*r1[0]+uv[1]*r2[0], t[1]+uv[0]*r1[1]+uv[1]*r2[1], t[2]+uv[0]*r1[2]+uv[1]*r2[2] ];
+			if ( P3[2] <= 1 ) { err = 1e9; return; }
+			err = Math.max( err, Math.abs( cx + f*P3[0]/P3[2] - x.q[ k ] ), Math.abs( cy + f*P3[1]/P3[2] - x.q[ k + 1 ] ) ); k += 2;
+		} );
+		return err <= 1.5 ? p : null;
+	}
+	function hoQuat( p ) { // rotation matrix (columns r1 r2 r3) → quaternion [x,y,z,w]
+		var m00 = p.r1[0], m11 = p.r2[1], m22 = p.r3[2], m01 = p.r2[0], m10 = p.r1[1], m02 = p.r3[0], m20 = p.r1[2], m12 = p.r3[1], m21 = p.r2[2];
+		var tr = m00 + m11 + m22, s;
+		if ( tr > 0 ) { s = Math.sqrt( tr + 1 ) * 2; return [ ( m21-m12 )/s, ( m02-m20 )/s, ( m10-m01 )/s, s/4 ]; }
+		if ( m00 > m11 && m00 > m22 ) { s = Math.sqrt( 1 + m00 - m11 - m22 ) * 2; return [ s/4, ( m01+m10 )/s, ( m02+m20 )/s, ( m21-m12 )/s ]; }
+		if ( m11 > m22 ) { s = Math.sqrt( 1 + m11 - m00 - m22 ) * 2; return [ ( m01+m10 )/s, s/4, ( m12+m21 )/s, ( m02-m20 )/s ]; }
+		s = Math.sqrt( 1 + m22 - m00 - m11 ) * 2; return [ ( m02+m20 )/s, ( m12+m21 )/s, s/4, ( m10-m01 )/s ];
+	}
+	function hoSlerp( a, b, t ) {
+		var d = a[0]*b[0] + a[1]*b[1] + a[2]*b[2] + a[3]*b[3];
+		if ( d < 0 ) { b = [ -b[0], -b[1], -b[2], -b[3] ]; d = -d; }
+		var k0, k1;
+		if ( d > 0.9995 ) { k0 = 1 - t; k1 = t; } else { var th = Math.acos( d ), sn = Math.sin( th ); k0 = Math.sin( ( 1 - t ) * th ) / sn; k1 = Math.sin( t * th ) / sn; }
+		var q = [ a[0]*k0 + b[0]*k1, a[1]*k0 + b[1]*k1, a[2]*k0 + b[2]*k1, a[3]*k0 + b[3]*k1 ], l = Math.sqrt( q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3] );
+		return [ q[0]/l, q[1]/l, q[2]/l, q[3]/l ];
+	}
+	function hoRot( q ) { // quaternion → columns r1 r2 r3
+		var x = q[0], y = q[1], z = q[2], w = q[3];
+		return [ [ 1-2*(y*y+z*z), 2*(x*y+z*w), 2*(x*z-y*w) ], [ 2*(x*y-z*w), 1-2*(x*x+z*z), 2*(y*z+x*w) ], [ 2*(x*z+y*w), 2*(y*z-x*w), 1-2*(x*x+y*y) ] ];
+	}
+	// CSS transform (origin 0 0, at the layer's 0,0) for a w×h card with centre c and rotation R in camera
+	// space, seen by camera cam (focal f, centre cx cy): the projection is built into the matrix, so every copy
+	// can carry its own camera, eased from the first design's to the next one's.
+	function hoPoseCss( cam, c, R, w, h ) {
+		var r1 = R[0], r2 = R[1], r3 = R[2], f = cam.f, cx = cam.cx, cy = cam.cy;
+		var t = [ c[0] - ( w*r1[0] + h*r2[0] )/2, c[1] - ( w*r1[1] + h*r2[1] )/2, c[2] - ( w*r1[2] + h*r2[2] )/2 ], s = 1 / t[2];
+		var col = function ( v, z ) { return [ ( f*v[0] + cx*v[2] ) * s, ( f*v[1] + cy*v[2] ) * s, z, v[2] * s ]; };
+		return 'matrix3d(' + col( r1, 0 ).concat( col( r2, 0 ), col( r3, 1 ), col( t, 0 ) ).join( ',' ) + ')';
 	}
 	// Four zero-size markers at a card's corners: their screen positions ARE the card's drawn corners.
 	function hoProbes( c ) {
@@ -5733,7 +5808,7 @@
 		return ( c.__hoP = ps );
 	}
 	function hoCards( g, box ) {
-		var br = box.getBoundingClientRect(), out = [];
+		var br = box.getBoundingClientRect(), out = [], memo = new Map();
 		Array.prototype.forEach.call( g.querySelectorAll( '.tdg__card' ), function ( c ) {
 			var img = c.querySelector( '.tdg__img' );
 			if ( ! img || ! c.offsetWidth ) { return; }
@@ -5748,7 +5823,7 @@
 			if ( area <= 0 ) { op = 0; }
 			var inner = c.querySelector( '.tdg__inner' ) || c;
 			out.push( { key: img.currentSrc || img.src, src: img.currentSrc || img.src, q: q, w: c.offsetWidth, h: c.offsetHeight,
-				op: op, rad: getComputedStyle( inner ).borderRadius || '0' } );
+				op: op, rad: getComputedStyle( inner ).borderRadius || '0', cam: hoCam( c, g.parentNode, br, memo ) } );
 		} );
 		return out;
 	}
@@ -5787,6 +5862,15 @@
 		var pairs = hoPairs( a, b ), n = pairs.length, stag = Math.min( 0.3, 0.012 * n );
 		A.style.opacity = '0'; B.style.opacity = '0';
 		layer.style.display = '';
+		// Each copy flies with its own camera: the one its card is drawn with in each design (a flat design takes
+		// the other's, or a plain one). A card whose corners don't fit a rigid card keeps the corner blend.
+		var plain = { f: Math.max( 800, box.offsetWidth ) * 1.2, cx: box.offsetWidth / 2, cy: box.offsetHeight / 2 };
+		var poses = pairs.map( function ( pr ) {
+			if ( ! pr[0] || ! pr[1] ) { return null; }
+			var ca = pr[0].cam || pr[1].cam || plain, cb = pr[1].cam || pr[0].cam || plain;
+			var pa = hoPose( pr[0], ca ), pb = hoPose( pr[1], cb );
+			return pa && pb ? { a: pa, b: pb, ca: ca, cb: cb } : null;
+		} );
 		while ( layer.children.length < n ) {
 			var im = document.createElement( 'img' );
 			im.alt = ''; im.decoding = 'async';
@@ -5799,14 +5883,23 @@
 			im.style.display = '';
 			var lo = n > 1 ? ( i / ( n - 1 ) ) * stag : 0;
 			var t = hoEase( clamp( ( h - lo ) / ( 1 - stag ), 0, 1 ) );
-			var f = pr[ 0 ], g2 = pr[ 1 ], q = [], w, hh, op, src, rad;
+			var f = pr[ 0 ], g2 = pr[ 1 ], q = [], w, hh, op, src, rad, tf = '';
 			if ( f && g2 ) {
 				// Moving: corners travel from the old card's corners to the new card's, on a gentle arc.
 				var arc = Math.sin( Math.PI * t ), dx = ( g2.q[0] + g2.q[6] - f.q[0] - f.q[6] ) / 2, dy = ( g2.q[1] + g2.q[7] - f.q[1] - f.q[7] ) / 2;
 				var lift = arc * Math.min( 80, Math.sqrt( dx * dx + dy * dy ) * 0.15 );
-				for ( var k = 0; k < 8; k++ ) { q[ k ] = f.q[ k ] + ( g2.q[ k ] - f.q[ k ] ) * t - ( k % 2 ? lift : 0 ); }
 				w = f.w + ( g2.w - f.w ) * t; hh = f.h + ( g2.h - f.h ) * t;
 				op = f.op + ( g2.op - f.op ) * t; src = t < 0.5 ? f.src : g2.src; rad = t < 0.5 ? f.rad : g2.rad;
+				var pp = poses[ i ];
+				if ( pp ) {
+					// Real 3D: the centre travels (lifted on the arc, in screen px), the rotation turns, the camera eases.
+					var c0 = pp.a.c, c1 = pp.b.c, cc = [ c0[0] + ( c1[0] - c0[0] ) * t, c0[1] + ( c1[1] - c0[1] ) * t, c0[2] + ( c1[2] - c0[2] ) * t ];
+					var cam = { f: pp.ca.f + ( pp.cb.f - pp.ca.f ) * t, cx: pp.ca.cx + ( pp.cb.cx - pp.ca.cx ) * t, cy: pp.ca.cy + ( pp.cb.cy - pp.ca.cy ) * t };
+					cc[1] -= lift * cc[2] / cam.f;
+					tf = hoPoseCss( cam, cc, hoRot( hoSlerp( hoQuat( pp.a ), hoQuat( pp.b ), t ) ), w, hh );
+				} else {
+					for ( var k = 0; k < 8; k++ ) { q[ k ] = f.q[ k ] + ( g2.q[ k ] - f.q[ k ] ) * t - ( k % 2 ? lift : 0 ); }
+				}
 			} else {
 				// Appearing / disappearing in place, with a small scale so it doesn't just blink.
 				var o = f || g2, e = f ? 1 - t : t, cx = ( o.q[0] + o.q[6] ) / 2, cy = ( o.q[1] + o.q[7] ) / 2, sc = 0.85 + 0.15 * e;
@@ -5816,7 +5909,7 @@
 			if ( im.getAttribute( 'src' ) !== src ) { im.setAttribute( 'src', src ); }
 			im.style.width = w + 'px'; im.style.height = hh + 'px';
 			im.style.borderRadius = rad;
-			im.style.transform = hoMatrix( w, hh, q );
+			im.style.transform = tf || hoMatrix( w, hh, q );
 			im.style.opacity = String( op );
 		} );
 		return true;
