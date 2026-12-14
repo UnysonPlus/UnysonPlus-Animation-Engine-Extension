@@ -35,6 +35,19 @@ wp_enqueue_style(
 
 wp_enqueue_script( 'google-model-viewer', $mv_src, array(), '3.5.0', true );
 
+// Draco-compressed models (the AI Dev Kit's `blender glb` makes them) need a decoder. <model-viewer> fetches it from
+// Google's servers by default; point it at the copy shipped here instead, so a page never calls a third party for it.
+// It is only downloaded when a model is actually Draco-compressed. Set straight after the bundle, before any model loads.
+/** Filters the folder (ending in /) holding draco_wasm_wrapper.js + draco_decoder.wasm for Model Viewer. */
+$mv_draco = apply_filters( 'fw_shortcode_model_viewer_draco_location', $base . '/static/js/vendor/draco/' );
+if ( $mv_draco ) {
+	wp_add_inline_script(
+		'google-model-viewer',
+		'(function(){var M=window.customElements&&window.customElements.get("model-viewer");if(M){M.dracoDecoderLocation=' . wp_json_encode( esc_url_raw( $mv_draco ) ) . ';}})();',
+		'after'
+	);
+}
+
 // Shared authoring-guide HUD (window.upwAnimGuide) — the choreography guide calls it when it is on,
 // so the Model Viewer guide matches the Scroll Choreography guide and co-stacks with it.
 require_once $ext->get_path( '/includes/anim-guide/anim-guide-assets.php' );

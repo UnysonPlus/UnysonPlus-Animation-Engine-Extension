@@ -571,7 +571,7 @@ function upw_studio_scene_still_html( $value, $phone = null, $max = 767 ) {
 		return array( $id, preg_match( '#^https?://#i', $url ) ? $url : '' );
 	};
 	list( $id, $url )   = $pick( $value );
-	list( , $phone_url ) = $pick( $phone );
+	list( $phone_id, $phone_url ) = $pick( $phone );
 	if ( ! $id && '' === $url ) {
 		if ( '' === $phone_url ) {
 			return '';
@@ -579,6 +579,7 @@ function upw_studio_scene_still_html( $value, $phone = null, $max = 767 ) {
 		$id  = 0;
 		$url = $phone_url;
 		$phone_url = '';
+		$phone_id  = 0;
 	}
 	$max   = (int) $max;
 	static $first = true;
@@ -607,7 +608,11 @@ function upw_studio_scene_still_html( $value, $phone = null, $max = 767 ) {
 	if ( '' === $phone_url ) {
 		return $img;
 	}
-	return '<picture style="display:block;width:100%;height:100%"><source media="(max-width: ' . $max . 'px)" srcset="' . esc_url( $phone_url ) . '">' . $img . '</picture>';
+	// The phone picture's smaller sizes, so a phone downloads one near its own screen width and not the full
+	// file. The picture is never wider than the screen, so "100vw" is what the browser should pick for.
+	$phone_set = $phone_id && wp_attachment_is_image( $phone_id ) ? wp_get_attachment_image_srcset( $phone_id, 'full' ) : '';
+	$phone_src = $phone_set ? esc_attr( $phone_set ) . '" sizes="100vw' : esc_url( $phone_url );
+	return '<picture style="display:block;width:100%;height:100%"><source media="(max-width: ' . $max . 'px)" srcset="' . $phone_src . '">' . $img . '</picture>';
 }
 
 /**

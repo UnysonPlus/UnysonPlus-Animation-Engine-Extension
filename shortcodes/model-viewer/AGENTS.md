@@ -74,3 +74,15 @@ lazy-load, off-screen pausing, embedded-clip playback and AR — so our code sta
 - **Source precedence**: `model_file` (media) wins over `model_url` (text); no `src` → renders
   nothing (empty string).
 - The tag is auto-derived from the folder name: `model-viewer` → **`[model_viewer]`**.
+
+## Draco models (12i, 1.5.86)
+
+`static.php` adds an inline script right after the vendored `<model-viewer>` bundle that sets
+`ModelViewerElement.dracoDecoderLocation` to `static/js/vendor/draco/` (draco_wasm_wrapper.js + draco_decoder.wasm, the
+glTF build from three.js, Apache-2.0). The decoder is fetched only when a model is Draco-compressed, and never from
+Google's CDN (model-viewer's default). Filter `fw_shortcode_model_viewer_draco_location` (a folder URL ending in `/`;
+empty string = leave model-viewer's default). It must run before any model loads, hence `wp_add_inline_script( …,
+'after' )` on the bundle's handle, not code in `model-viewer.js`. Meshopt and KTX2 still use the bundle's default CDN
+locations (nothing we export uses them). The AI Dev Kit's `blender glb` writes Draco + WebP GLBs that keep every
+object's name for the Parts tab.
+
