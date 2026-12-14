@@ -48,7 +48,7 @@
 			: ( e.poster ? '<img class="upw-fxl__vid" alt="" src="' + esc( e.poster ) + '">' : '<div class="upw-fxl__vid upw-fxl__vid--none"></div>' );
 		var w = e.weight || 'light';
 		return '<article class="upw-fxl__card" data-id="' + esc( e.id ) + '" data-cat="' + esc( e.cat ) + '" tabindex="0">' +
-			'<div class="upw-fxl__media">' + media + ( e.needs === 'images' ? '<span class="upw-fxl__badge">' + esc( T.images ) + '</span>' : '' ) + '</div>' +
+			'<div class="upw-fxl__media">' + media + ( e.needs ? '<span class="upw-fxl__badge">' + esc( T[ e.needs ] || T.images ) + '</span>' : '' ) + '</div>' +
 			'<div class="upw-fxl__body">' +
 				'<h3>' + esc( e.title ) + '</h3><p>' + esc( e.desc ) + '</p>' +
 				'<dl class="upw-fxl__checks">' +

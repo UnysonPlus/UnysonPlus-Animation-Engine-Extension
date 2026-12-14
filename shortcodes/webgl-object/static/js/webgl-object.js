@@ -458,16 +458,37 @@
 		};
 	}
 
-	// Product Orbit: the images face outward on a ring (a turntable); the camera orbits the centre.
+	// The glTF loader bundle (GLTFLoader + DRACOLoader + RoomEnvironment built against this THREE), fetched once,
+	// only when a Product Orbit has a 3D model.
+	var gltfLoading = null;
+	function loadGltfLoader(src) {
+		if (THREE.GLTFLoader) { return Promise.resolve(); }
+		if (!gltfLoading) {
+			gltfLoading = new Promise(function (res, rej) {
+				var sc = document.createElement('script');
+				sc.src = src; sc.async = true;
+				sc.onload = function () { if (THREE.GLTFLoader) { res(); } else { rej(new Error('gltf loader')); } };
+				sc.onerror = rej;
+				document.head.appendChild(sc);
+			});
+		}
+		return gltfLoading;
+	}
+
+	// Product Orbit: the images face outward on a ring (a turntable); the camera orbits the centre. With a 3D model,
+	// the model sits in the middle, lit like a studio product shot, and the images (if any) ring around it.
 	function buildProductOrbit(cfg) {
 		var o = cfg.presetOpts || {};
 		var num = function (v, d) { var f = parseFloat(v); return isNaN(f) ? d : f; };
 		var urls = (o.imageUrls || []).filter(Boolean);
+		var hasModel = !!(o.modelUrl && o.gltfLoader);
 		var radius = num(o.radius, 1.4), planeSize = num(o.plane_size, 1.8);
 		var sweep = num(o.sweep, 300) * Math.PI / 180, tilt = num(o.tilt, 0.15);
-		var N = Math.max(3, urls.length || 3); // at least 3 faces so orbiting reveals real depth
+		// At least 3 faces so orbiting reveals real depth; none at all when a model stands alone.
+		var N = hasModel ? urls.length : Math.max(3, urls.length || 3);
 		var group = new THREE.Group(), geo = new THREE.PlaneGeometry(1, 1), loader = new THREE.TextureLoader();
 		var mats = [], texes = [], planes = [];
+		var ready = { fn: null }, notify = function () { if (ready.fn) { ready.fn(); } };
 
 		for (var i = 0; i < N; i++) {
 			var mat = scenePlaneMat(); mats.push(mat);
@@ -478,11 +499,50 @@
 			mesh.scale.set(planeSize, planeSize, 1);
 			group.add(mesh); planes.push(mesh);
 		}
-		if (urls.length) { planes.forEach(function (mesh, i) { loadPlaneTex(loader, mesh, urls[i % urls.length], planeSize, texes); }); }
+		if (urls.length && N) { planes.forEach(function (mesh, i) { loadPlaneTex(loader, mesh, urls[i % urls.length], planeSize, texes); }); }
+
+		// The model: centred on the origin, scaled so its longest side is `model_size`, on a pivot that can spin.
+		var pivot = null, model = null, envTex = null, spin = num(o.model_spin, 0);
+		if (hasModel) {
+			pivot = new THREE.Group();
+			group.add(pivot);
+			group.add(new THREE.HemisphereLight(0xffffff, 0x404040, 0.6));
+			var key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 4, 3); group.add(key);
+			var rim = new THREE.DirectionalLight(new THREE.Color(cfg.colorB || '#b388ff'), 0.8); rim.position.set(-3, 1, -3); group.add(rim);
+			var size = num(o.model_size, 1.8);
+			loadGltfLoader(o.gltfLoader).then(function () {
+				var gl = new THREE.GLTFLoader();
+				if (o.draco && THREE.DRACOLoader) { var d = new THREE.DRACOLoader(); d.setDecoderPath(o.draco); gl.setDRACOLoader(d); }
+				gl.load(o.modelUrl, function (gltf) {
+					model = gltf.scene;
+					var box = new THREE.Box3().setFromObject(model), dim = new THREE.Vector3(), c = new THREE.Vector3();
+					box.getSize(dim); box.getCenter(c);
+					var k = size / Math.max(dim.x, dim.y, dim.z, 1e-6);
+					model.position.set(-c.x * k, -c.y * k, -c.z * k);
+					model.scale.setScalar(k);
+					pivot.add(model);
+					notify();
+				}, undefined, function (e) { if (window.console) { console.warn('WebGL Object: the 3D model could not be loaded', o.modelUrl, e); } });
+			}).catch(function () {});
+		}
 
 		var orbitR = radius + num(o.distance, 3.8), camY = tilt * orbitR, fog = num(o.fog, 0.3);
 		return {
 			object: group,
+			ready: ready,
+			// Called by initOne with the renderer and scene: a studio environment so metal and glass in the model
+			// reflect something (the image planes are unlit and ignore it).
+			attach: hasModel ? function (renderer, scene) {
+				if (!THREE.PMREMGenerator) { return; }
+				loadGltfLoader(o.gltfLoader).then(function () {
+					if (!THREE.RoomEnvironment) { return; }
+					var pm = new THREE.PMREMGenerator(renderer);
+					envTex = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+					pm.dispose();
+					scene.environment = envTex;
+					notify();
+				}).catch(function () {});
+			} : null,
 			scene3d: {
 				fog: fog > 0 ? { near: orbitR * 0.5, far: orbitR + radius + 6 } : null,
 				initCamera: function (cam) { cam.fov = 50; cam.updateProjectionMatrix(); cam.position.set(0, camY, orbitR); },
@@ -490,9 +550,24 @@
 					var th = prog * sweep + px * 0.3;
 					cam.position.set(Math.sin(th) * orbitR, camY + (-py * 0.5), Math.cos(th) * orbitR);
 					cam.lookAt(0, 0, 0);
+					if (pivot && spin && !REDUCE) { pivot.rotation.y = t * spin * 0.5; }
 				}
 			},
-			cleanup: sceneCleanup(geo, mats, texes)
+			cleanup: function () {
+				sceneCleanup(geo, mats, texes)();
+				if (envTex) { envTex.dispose(); }
+				if (model) {
+					model.traverse(function (n) {
+						if (n.geometry) { n.geometry.dispose(); }
+						if (n.material) {
+							(Array.isArray(n.material) ? n.material : [n.material]).forEach(function (m) {
+								for (var k in m) { if (m[k] && m[k].isTexture) { m[k].dispose(); } }
+								m.dispose();
+							});
+						}
+					});
+				}
+			}
 		};
 	}
 
@@ -954,6 +1029,7 @@
 
 			// Scroll-camera 3D scenes (tunnel / gallery dolly / product orbit): seat the camera on its path
 			// and add depth fog so far planes melt into the background. The camera move is in renderFrame.
+			if (built.attach) { built.attach(renderer, scene); }
 			if (built.scene3d) {
 				if (built.scene3d.initCamera) { built.scene3d.initCamera(camera); }
 				if (built.scene3d.fog) {

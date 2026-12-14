@@ -58,6 +58,22 @@ if ( ! function_exists( 'sc_webgl_object_render' ) ) {
 			$preset_opts['imageUrls'] = $urls;
 		}
 
+		// Product Orbit with a 3D model: hand the JS the model's address plus where to fetch the glTF loader
+		// (loaded only when a model is set) and the Draco decoder Model Viewer already ships.
+		if ( $preset === 'product_orbit' ) {
+			$model = isset( $preset_opts['model'] ) && is_array( $preset_opts['model'] ) ? $preset_opts['model'] : array();
+			unset( $preset_opts['model'] );
+			if ( ! empty( $model['url'] ) ) {
+				$ae_ext = fw_ext( 'animation-engine' );
+				$preset_opts['modelUrl'] = esc_url_raw( $model['url'] );
+				if ( $ae_ext ) {
+					$preset_opts['gltfLoader'] = esc_url_raw( $ae_ext->get_declared_URI( '/shortcodes/webgl-object/static/js/vendor/webgl-gltf.min.js' ) . '?ver=' . $ae_ext->manifest->get_version() );
+					/** Filters the folder (ending in /) holding draco_wasm_wrapper.js + draco_decoder.wasm for WebGL Object's Product Orbit model. */
+					$preset_opts['draco'] = esc_url_raw( apply_filters( 'fw_shortcode_webgl_draco_location', $ae_ext->get_declared_URI( '/shortcodes/model-viewer/static/js/vendor/draco/' ) ) );
+				}
+			}
+		}
+
 		// Colors use the preset selector (predefined-colors-color-picker-compact).
 		// Resolve to a HEX — Three.js / the data-config can't read a CSS var — falling
 		// back to the defaults. Legacy plain-string saves pass straight through.

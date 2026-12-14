@@ -633,10 +633,31 @@ $options = [
 								],
 							],
 							'product_orbit' => [
+								'model' => [
+									'type'        => 'upload',
+									'label'       => __( '3D model (optional)', 'fw' ),
+									'desc'        => __( 'A .glb or .gltf file shown in the middle of the turntable, lit like a studio product shot. The camera orbits it as the page scrolls. Draco-compressed files work (the Blender tools make them). With a model, the images below are optional: add some to ring them around it.', 'fw' ),
+									'images_only' => false,
+									'files_ext'   => array( 'glb', 'gltf' ),
+								],
+								'model_size' => [
+									'type'       => 'slider',
+									'label'      => __( 'Model size', 'fw' ),
+									'desc'       => __( 'The model\'s longest side, in the same units as the ring radius.', 'fw' ),
+									'value'      => 1.8,
+									'properties' => [ 'min' => 0.5, 'max' => 4, 'step' => 0.1 ],
+								],
+								'model_spin' => [
+									'type'       => 'slider',
+									'label'      => __( 'Model spin', 'fw' ),
+									'desc'       => __( 'Turns the model slowly on its own, on top of the scroll orbit. 0 = still.', 'fw' ),
+									'value'      => 0,
+									'properties' => [ 'min' => 0, 'max' => 2, 'step' => 0.1 ],
+								],
 								'images' => [
 									'type'      => 'multi-upload',
 									'label'     => __( 'Images', 'fw' ),
-									'desc'      => __( 'The images shown in the scene (they repeat if the scene needs more).', 'fw' ),
+									'desc'      => __( 'The images shown in the scene (they repeat if the scene needs more). Optional when a 3D model is set.', 'fw' ),
 									'files_ext' => array( 'jpg', 'jpeg', 'png', 'webp', 'gif' ),
 								],
 								'radius' => [
