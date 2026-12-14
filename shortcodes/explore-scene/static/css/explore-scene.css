@@ -1,0 +1,53 @@
+/* Explorable Scene (Animation Engine 12l). */
+.sc-xscene { position: relative; color: var(--xscene-ink, #fff); }
+.sc-xscene__stage { position: relative; height: var(--xscene-h, 620px); border-radius: var(--xscene-r, 12px); overflow: hidden; background: var(--xscene-bg, #0b0d12); isolation: isolate; }
+.sc-xscene--scroll { height: var(--xscene-run, 300vh); }
+.sc-xscene--scroll .sc-xscene__stage { position: sticky; top: 0; height: 100vh; height: 100dvh; }
+.sc-xscene--scroll.is-static { height: auto; }
+.sc-xscene--scroll.is-static .sc-xscene__stage { position: relative; height: var(--xscene-h, 620px); }
+.sc-xscene__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; outline: none; }
+.sc-xscene__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; transition: opacity .6s ease; pointer-events: none; }
+.sc-xscene.is-ready .sc-xscene__poster { opacity: 0; }
+.sc-xscene__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.12); z-index: 2; transition: opacity .4s ease; }
+.sc-xscene__bar > i { display: block; height: 100%; width: 0; background: var(--xscene-ink, #fff); opacity: .8; transition: width .2s linear; }
+.sc-xscene.is-loaded .sc-xscene__bar, .sc-xscene.is-unsupported .sc-xscene__bar { opacity: 0; }
+.sc-xscene__caption { position: absolute; left: 16px; top: 16px; z-index: 3; margin: 0; max-width: min(520px, calc(100% - 32px)); padding: 10px 14px; border-radius: 10px; background: rgba(8,10,14,.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 15px; line-height: 1.45; color: inherit; }
+/* Themes often colour every paragraph; the caption and card always use the scene's own text colour. */
+.sc-xscene .sc-xscene__caption { color: var(--xscene-ink, #fff); }
+.sc-xscene .sc-xscene__card p { color: #1c1e22; }
+.sc-xscene__caption[hidden] { display: none; }
+.sc-xscene--buttons-top .sc-xscene__caption { top: auto; bottom: 16px; }
+.sc-xscene__label { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; padding: 5px 10px; border-radius: 999px; background: rgba(8,10,14,.78); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sc-xscene__label[hidden] { display: none; }
+.sc-xscene__stops { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); }
+.sc-xscene--buttons-top .sc-xscene__stops { bottom: auto; top: 16px; }
+.sc-xscene__stop { appearance: none; border: 1px solid rgba(255,255,255,.28); background: rgba(8,10,14,.5); color: inherit; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; transition: background .2s ease, color .2s ease, border-color .2s ease; }
+.sc-xscene__stop:hover { border-color: rgba(255,255,255,.6); }
+.sc-xscene__stop.is-active { background: var(--xscene-ink, #fff); color: var(--xscene-bg, #0b0d12); border-color: transparent; }
+.sc-xscene__stop:focus-visible, .sc-xscene__part-btn:focus-visible, .sc-xscene__card-close:focus-visible { outline: 2px solid var(--xscene-ink, #fff); outline-offset: 2px; }
+.sc-xscene__parts { position: absolute; left: 16px; bottom: 64px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 32px); }
+.sc-xscene__part-btn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; appearance: none; border: 0; padding: 7px 12px; border-radius: 999px; background: rgba(8,10,14,.8); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.sc-xscene__parts:focus-within .sc-xscene__part-btn { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
+.sc-xscene__card { position: absolute; right: 16px; top: 16px; z-index: 5; width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 18px 18px 16px; border-radius: 14px; background: #fff; color: #1c1e22; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+.sc-xscene__card[hidden] { display: none; }
+.sc-xscene__card-close { position: absolute; right: 8px; top: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #1c1e22; font-size: 24px; line-height: 1; cursor: pointer; }
+.sc-xscene__card-close:hover { background: rgba(0,0,0,.06); }
+.sc-xscene__card-img { display: block; width: 100%; height: auto; border-radius: 8px; margin: 0 0 12px; }
+.sc-xscene__card-img[hidden] { display: none; }
+.sc-xscene__card-title { margin: 0 28px 6px 0; font-weight: 700; font-size: 18px; line-height: 1.3; color: inherit; }
+.sc-xscene__card-text { font-size: 15px; line-height: 1.55; }
+.sc-xscene__card-text > :last-child { margin-bottom: 0; }
+.sc-xscene__words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.sc-xscene.is-unsupported .sc-xscene__stops, .sc-xscene.is-unsupported .sc-xscene__parts { display: none; }
+.sc-xscene.is-unsupported .sc-xscene__words { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; white-space: normal; padding: 14px 2px 0; color: inherit; }
+.sc-xscene.is-unsupported.sc-xscene--scroll { height: auto; }
+.sc-xscene.is-unsupported.sc-xscene--scroll .sc-xscene__stage { position: relative; height: var(--xscene-h, 620px); }
+.sc-xscene-empty { padding: 24px; border: 1px dashed #c3c4c7; border-radius: 8px; color: #50575e; font-size: 14px; }
+@media (max-width: 767px) {
+	.sc-xscene__stage { height: var(--xscene-ph, 480px); }
+	.sc-xscene--scroll .sc-xscene__stage { height: 100vh; height: 100dvh; }
+	.sc-xscene__caption { font-size: 14px; left: 10px; top: 10px; max-width: calc(100% - 20px); }
+	.sc-xscene__stops { bottom: 10px; gap: 6px; }
+	.sc-xscene__stop { padding: 7px 12px; font-size: 13px; }
+	.sc-xscene__card { right: 10px; left: 10px; top: auto; bottom: 10px; width: auto; max-height: 70%; }
+}
