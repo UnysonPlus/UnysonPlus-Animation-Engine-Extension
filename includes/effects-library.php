@@ -211,6 +211,23 @@ if ( ! function_exists( 'upw_effects_library' ) ) {
 				'items' => $section( array( $el( 'image_trail', array( 'images' => array(), 'style' => 'pop', 'shape' => 'portrait', 'img_size' => 190, 'text' => "Move\naround" ) ) ) ),
 			),
 			array(
+				'id'    => 'shade-picker',
+				'title' => __( 'Shade Picker', 'fw' ),
+				'desc'  => __( 'One product photo in every colour it comes in: pick a shade and it spreads across the picture.', 'fw' ),
+				'cat'   => 'interactive',
+				'demo'  => $demo . 'shade-picker/',
+				'docs'  => $docs . 'shade-picker',
+				'phone' => __( 'Photo on top, words and colours under it', 'fw' ),
+				'reduced' => __( 'Colours change at once, without spreading', 'fw' ),
+				'weight'  => 'medium',
+				'needs'   => 'images',
+				'items' => $section( array( $el( 'shade_picker', array( 'layout' => 'beside', 'shades' => array(
+					array( 'name' => __( 'Teal', 'fw' ), 'color' => array( 'predefined' => '', 'custom' => '#1f7a78' ) ),
+					array( 'name' => __( 'Mustard', 'fw' ), 'color' => array( 'predefined' => '', 'custom' => '#d69a1e' ) ),
+					array( 'name' => __( 'Navy', 'fw' ), 'color' => array( 'predefined' => '', 'custom' => '#1c2b4a' ) ),
+				) ) ) ) ),
+			),
+			array(
 				'id'    => 'hover-image-list',
 				'title' => __( 'Hover Image List', 'fw' ),
 				'desc'  => __( 'Pointing at a name in a list slides in its picture.', 'fw' ),
