@@ -6139,8 +6139,27 @@
 		setTimeout( sample, 1800 );   // after the load entrance (zoom / fade-in) has settled
 	}
 
+	// Section Background: the gallery is moved into its Section and stretched over it by the shared
+	// sc-bg-fill runtime, which runs AFTER this script. Until then it measures the window, so a layout
+	// taken at that moment has the wrong height. Fill first when the runtime is already here, and
+	// re-measure whenever the box changes size later (the Section grows, an accordion in it opens).
+	function watchBackground( el ) {
+		if ( window.scBgFill ) { window.scBgFill( el ); }
+		if ( el.__tdgBgWatch || ! window.ResizeObserver ) { return; }
+		el.__tdgBgWatch = true;
+		var w = el.clientWidth, h = el.clientHeight;
+		new ResizeObserver( function () {
+			if ( el.clientWidth === w && el.clientHeight === h ) { return; }
+			w = el.clientWidth; h = el.clientHeight;
+			clearTimeout( watchBackground.t );
+			watchBackground.t = setTimeout( function () { window.dispatchEvent( new Event( 'resize' ) ); }, 50 );
+		} ).observe( el );
+	}
+
 	function scan() {
 		var i, els;
+		els = document.querySelectorAll( '.tdg--bg' );
+		for ( i = 0; i < els.length; i++ ) { watchBackground( els[ i ] ); }
 		// Live Editor: un-pin every gallery so a "Pin while scrubbing" stage doesn't stick over the viewport
 		// (which would keep other elements out of reach). It renders as a normal inline block, then freezes.
 		if ( IN_EDITOR ) {
