@@ -47,6 +47,11 @@
 	position: relative;
 	z-index: 1;
 }
+/* In a Flexbox the items sit right in the host. No specificity: an item's own position or order wins. */
+:where(.sc-ptcl-host.fw-flexbox > *:not(.sc-ptcl--section, .fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer)) {
+	position: relative;
+	z-index: 1;
+}
 .sc-ptcl--section {
 	position: absolute;
 	inset: 0;

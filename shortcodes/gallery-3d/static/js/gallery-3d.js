@@ -5585,7 +5585,7 @@
 	// the gallery is relocated out of it (so galleries stacked in one column AND galleries each in their
 	// own section both chain).
 	function tdgSectionOf( g ) {
-		return ( g.closest && ( g.closest( 'section' ) || g.closest( '.upw-section' ) || g.closest( '.fw-main-row' ) ) ) || g.parentNode;
+		return ( g.closest && ( g.closest( 'section' ) || g.closest( '.upw-section' ) || g.closest( '.fw-main-row' ) ) ) || ( window.upwBandOf ? window.upwBandOf( g ) : g.parentNode );
 	}
 	// A section is safe to hide once its gallery moved out only if nothing else of substance remains in it.
 	function tdgSectionEmpty( sec ) {
@@ -6085,15 +6085,28 @@
 	}
 	function pinColumnOnPhones( el ) {
 		var col = el.parentNode;
-		while ( col && col !== document.body && ! /(^|\s)fw-col-/.test( col.className || '' ) ) { col = col.parentNode; }
+		while ( col && col !== document.body && ! /(^|\s)(fw-col-|fw-flexbox(\s|$))/.test( col.className || '' ) ) { col = col.parentNode; }
 		if ( ! col || col === document.body || ! col.parentNode || col.querySelectorAll( '.tdg--pinned' ).length !== 1 ) { return; }
 		var len = parseFloat( getComputedStyle( el ).getPropertyValue( '--tdg-len' ) ) || 300;   // vh
 		var row = col.parentNode, spacer = document.createElement( 'div' );
 		spacer.className = 'tdg-pin-spacer';
 		spacer.setAttribute( 'aria-hidden', 'true' );
 		spacer.style.cssText = 'flex:0 0 100%;width:100%;height:' + ( len / 2 ) + 'vh;';
-		row.style.flexWrap = 'wrap';
-		col.parentNode.insertBefore( spacer, col.nextSibling );
+		if ( col.classList.contains( 'fw-flexbox' ) ) {
+			// A Flexbox has no row of its own to end the pin: a box around it and the spacer does. One much taller
+			// than the screen holds more than the gallery's context, so the stage pin stays there.
+			if ( col.offsetHeight > ( window.innerHeight || 1 ) * 1.6 ) { return; }
+			row = document.createElement( 'div' );
+			row.className = 'tdg-pin-box';
+			row.style.cssText = 'flex:0 0 auto;width:100%;';
+			spacer.style.flex = 'none';
+			col.parentNode.insertBefore( row, col );
+			row.appendChild( col );
+			row.appendChild( spacer );
+		} else {
+			row.style.flexWrap = 'wrap';
+			col.parentNode.insertBefore( spacer, col.nextSibling );
+		}
 		el.classList.remove( 'tdg--pinned' );
 		el.__tdgPinCol = col;
 		function place() { col.style.position = 'sticky'; col.style.top = pinColTop( col.offsetHeight ) + 'px'; col.style.zIndex = '1'; }

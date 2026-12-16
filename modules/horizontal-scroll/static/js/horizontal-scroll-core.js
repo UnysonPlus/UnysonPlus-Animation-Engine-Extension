@@ -25,11 +25,43 @@
 		return null;
 	}
 
+	// A Flexbox's items are the panels. They sit in the host itself (or in the one Flexbox it wraps), so the track is
+	// made around them when needed. Returns { track, panels }; the styles it needs to keep the items' widths, gap and
+	// the content's side margins are carried over to the track.
+	function flexTrack(sec, found) {
+		var box = found.box, panels = found.items, cs = getComputedStyle(box), hs = getComputedStyle(sec), track = box;
+		var gap = cs.columnGap, grid = cs.display === 'grid' ? cs.gridTemplateColumns.split(' ').length : 0;
+		var cap = cs.maxWidth !== 'none' ? cs.maxWidth : hs.maxWidth, padL = cs.paddingLeft, padR = cs.paddingRight;
+		var bleed = sec.classList.contains('fw-full-bleed');
+		if (box === sec) {
+			track = document.createElement('div');
+			// Carry the gap and alignment classes (per-device) over to the new row.
+			track.className = 'fw-flex ' + (sec.getAttribute('class') || '').split(/\s+/).filter(function (c) { return /^(fw-gap-|sc-cgap-|fw-items-)/.test(c); }).join(' ');
+			sec.insertBefore(track, panels[0]);
+			panels.forEach(function (p) { track.appendChild(p); });
+		}
+		track.classList.add('upw-hs-track--flex');
+		if (bleed) { track.classList.add('fw-full-bleed'); }
+		else if (cap !== 'none') { track.style.setProperty('--hs-cap', cap); track.classList.add('upw-hs-track--capped'); }
+		else { track.style.paddingLeft = padL; track.style.paddingRight = padR; }
+		if (grid > 1) {
+			track.classList.add('upw-hs-track--grid');
+			track.style.setProperty('--hs-cell', 'calc((100% - ' + (grid - 1) + ' * ' + (gap === 'normal' ? '0px' : gap) + ') / ' + grid + ')');
+		}
+		sec.classList.add('upw-hs-on');
+		return { track: track, panels: panels };
+	}
+
 	function initSection(sec) {
 		if (sec._upwHs) { return; }
-		var track = trackOf(sec);
+		var found = window.upwHostItems ? window.upwHostItems(sec) : null, flex = null;
+		if (found) {
+			if (found.items.length < 2) return;
+			flex = flexTrack(sec, found);
+		}
+		var track = flex ? flex.track : trackOf(sec);
 		if (!track) return;
-		var panels = Array.prototype.slice.call(track.children);
+		var panels = flex ? flex.panels : Array.prototype.slice.call(track.children);
 		if (panels.length < 2) return;
 		sec._upwHs = true;
 
@@ -50,8 +82,24 @@
 
 		if (style === 'drag') { initDrag(sec, pin, track); return; }
 
+		var padTop = 0; // a Flexbox's own top spacing scrolls past before the pin holds
+		// How far an element sits from the pin's left edge, whatever transforms are on it.
+		function offset(el) { var x = 0; while (el && el !== pin) { x += el.offsetLeft; el = el.offsetParent; } return x; }
+		// The side margin to leave after the last panel: none when the panel is as wide as the screen.
+		function endGap(side) { return clamp(pin.clientWidth - panels[panels.length - 1].offsetWidth, 0, Math.max(0, side)); }
 		function distance() {
-			var d = track.scrollWidth - window.innerWidth;
+			if (flex) {
+				// From the first panel's edge to the last one's, plus the track's side margins, less what is in view.
+				var ts = getComputedStyle(track), ss = getComputedStyle(sec), last = panels[panels.length - 1];
+				var run = parseFloat(ts.paddingLeft) + last.offsetLeft + last.offsetWidth - panels[0].offsetLeft + endGap(parseFloat(ts.paddingRight));
+				var far = Math.max(0, run - pin.clientWidth);
+				padTop = parseFloat(ss.paddingTop) || 0;
+				sec.style.height = (window.innerHeight + far + padTop + (parseFloat(ss.paddingBottom) || 0)) + 'px';
+				return far;
+			}
+			// The strip starts where the row starts (inside the container), and ends with the same margin on the right.
+			var left = offset(panels[0]), end = panels[panels.length - 1];
+			var d = left + end.offsetLeft - panels[0].offsetLeft + end.offsetWidth + endGap(left) - pin.clientWidth;
 			sec.style.height = (window.innerHeight + Math.max(0, d)) + 'px';
 			return Math.max(0, d);
 		}
@@ -61,7 +109,7 @@
 		var lastScrolled = 0, vel = 0;
 		function scrolledNow() {
 			var top = sec.getBoundingClientRect().top;
-			var s = clamp(-top, 0, dist);
+			var s = clamp(-top - padTop, 0, dist);
 			vel = s - lastScrolled; lastScrolled = s;
 			return s;
 		}

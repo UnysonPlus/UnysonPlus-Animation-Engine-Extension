@@ -5,8 +5,8 @@
 /**
  * Animation Engine — Scrollytelling module: runtime.
  *
- * Injects the Scrollytelling control into the SECTION's Animations tab (inside the animation-stack
- * organizer, like Sticky Card Stack / Scroll Loop), stamps the data-attributes onto the Section
+ * Injects the Scrollytelling control into the Section's and the Flexbox's Animations tab (inside the animation-stack
+ * organizer, like Sticky Card Stack / Scroll Loop), stamps the data-attributes onto its
  * wrapper, forces a wrapper when it's the only setting, and registers the on-demand asset layout.
  *
  * NOTE: uses UPW_SCROLLYTELLING_DIR (defined in scrollytelling.php) — NOT __DIR__ — for the
@@ -14,9 +14,9 @@
  * module root.
  */
 
-/* 1) Inject into the SECTION's Animations tab only, inside the animation-stack organizer. */
+/* 1) Inject into the Section's and the Flexbox's Animations tab only, inside the animation-stack organizer. */
 add_filter( 'fw_shortcode_get_options', function ( $options, $tag = '' ) {
-	if ( $tag !== 'section' || ! is_array( $options ) || ! function_exists( 'sc_get_scrollytelling_fields' ) || ! upw_scrollytelling_enabled() ) {
+	if ( ! in_array( $tag, upw_anim_layout_tags(), true ) || ! is_array( $options ) || ! function_exists( 'sc_get_scrollytelling_fields' ) || ! upw_scrollytelling_enabled() ) {
 		return $options;
 	}
 	if ( ! isset( $options['tab_animation']['options'] ) || ! is_array( $options['tab_animation']['options'] ) ) {

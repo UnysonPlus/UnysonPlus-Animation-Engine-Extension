@@ -566,7 +566,7 @@
 		var host = el;
 		if (el.classList.contains('sc-ptcl--section')) {
 			// Behind the section: a direct child of it, so it fills the section rather than its own column.
-			host = el.closest('section') || el.parentElement || el;
+			host = window.upwBandOf(el) || el;
 			host.classList.add('sc-ptcl-host');
 			if (el.parentElement !== host) { host.insertBefore(el, host.firstChild); }
 		}

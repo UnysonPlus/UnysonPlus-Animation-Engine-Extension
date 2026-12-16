@@ -219,6 +219,43 @@
 		};
 	}
 
+	// Shared layout helpers — where a section-level effect finds its items. The effects were written for the classic
+	// Section (section > .fw-container > .fw-row > columns); a Flexbox holds its items directly, next to decorative
+	// nodes of its own (pattern, shape divider, background video, link cover) that are never items.
+	//   upwHostItems(host) → { box, items } for a Flexbox, or a Section whose content is Flexboxes; null for a classic
+	//       Section with a row of columns, so each effect keeps its own path for those. box = the element the items sit
+	//       in: the host itself, or the one Flexbox inside it when it only wraps another.
+	//   upwBandOf(el) → the page band an element belongs to: its <section>, else the outermost Flexbox around it.
+	if (!window.upwHostItems) {
+		var DECOR = /(^|\s)(fw-flexbox__link|pattern-layer|sc-shape-divider|fs-background-container|fs-background-overlay|upw-bg-layer|sc-bg-layer|sc-bg-fill|sc-itrail--section|sc-ptcl--section|fw-webgl--background|upw-story-progress|upw-story-backdrop)(\s|$)/;
+		var itemsIn = function (box) {
+			return Array.prototype.filter.call(box.children, function (c) {
+				return !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT|LINK)$/.test(c.tagName) && !DECOR.test(c.getAttribute('class') || '');
+			});
+		};
+		var isFlexbox = function (n) { return !!(n && n.classList && n.classList.contains('fw-flexbox')); };
+		window.upwHostItems = function (host) {
+			var box = host;
+			if (!isFlexbox(host)) {
+				// Flexboxes put straight into a Section have no container around them.
+				box = host.querySelector(':scope > .fw-container, :scope > .fw-container-fluid') || host;
+				if (box.querySelector(':scope > .fw-row') || !box.querySelector(':scope > .fw-flexbox')) { return null; }
+			}
+			var items = itemsIn(box);
+			while (items.length === 1 && isFlexbox(items[0]) && itemsIn(items[0]).length) { box = items[0]; items = itemsIn(box); }
+			return { box: box, items: items };
+		};
+		window.upwBandOf = function (el) {
+			var s = el.closest('section');
+			if (s) { return s; }
+			for (var n = el.parentElement, out = null; n && n !== document.body; n = n.parentElement) {
+				if (n.tagName === 'MAIN') { break; } // a template's page wrapper, not a band
+				if (isFlexbox(n)) { out = n; }
+			}
+			return out || el.parentElement;
+		};
+	}
+
 	if (window.upwAnimRaf) { return; }
 
 	var fns = [], id = 0, ticking = false;

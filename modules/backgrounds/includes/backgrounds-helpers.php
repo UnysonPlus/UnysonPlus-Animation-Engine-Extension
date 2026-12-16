@@ -39,7 +39,7 @@ endif;
 if ( ! function_exists( 'upw_bg_containers' ) ) :
 	/** Shortcode tags that get the Background Effect option. */
 	function upw_bg_containers() {
-		return array( 'section', 'bleed-section', 'masonry-section', 'row' );
+		return array( 'section', 'flexbox', 'bleed_section', 'masonry_section', 'row' );
 	}
 endif;
 

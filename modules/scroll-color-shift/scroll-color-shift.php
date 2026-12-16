@@ -7,8 +7,8 @@
  *
  * Give each Section a target background (and optional text) colour; as the visitor scrolls, the
  * PAGE background smoothly morphs from one section's colour to the next — the agency-site
- * "scroll colour shift". Section-only (injected into the Section's Animations tab, like Scroll Loop
- * / Sticky Stack). One passive, rAF-throttled scroll check picks the section crossing the viewport
+ * "scroll colour shift". Injected into the Section's and the Flexbox's Animations tab, like Scroll
+ * Loop / Sticky Stack. One passive, rAF-throttled scroll check picks the section crossing the viewport
  * middle and transitions `body` colours. No library. Loads only on pages that use it.
  *
  * Saved value shape (multi-picker, picker id `mode`):
@@ -92,7 +92,7 @@ if ( ! function_exists( 'upw_get_color_shift_fields' ) ) :
 				'type'         => 'multi-picker',
 				'label'        => __( 'Scroll Color Shift', 'fw' ),
 				'desc'         => __( 'Morph the page background to this section\'s colour as it scrolls into view, or (Chapters) let the colour follow the active slide, tab or story step inside it.', 'fw' ),
-				'help'         => __( 'Scroll Color Shift (Animation Engine): as each marked Section crosses the middle of the screen, the page background (and optionally text) transitions to its colour. Works best on full-bleed, transparent sections so the page colour shows through. Chapters gives the section a list of colour sets and switches between them as its slides, tabs, story steps or horizontal panels change (or, with none of those, as you scroll through it), on the page or on the section alone; an accent colour also re-tints buttons and links. Pure CSS transition + one passive scroll check; honours "reduce motion" and loads only on pages that use it.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
+				'help'         => __( 'Scroll Color Shift (Animation Engine): as each marked Section or Flexbox crosses the middle of the screen, the page background (and optionally text) transitions to its colour. Works best on full-bleed, transparent sections so the page colour shows through. Chapters gives the section a list of colour sets and switches between them as its slides, tabs, story steps or horizontal panels change (or, with none of those, as you scroll through it), on the page or on the section alone; an accent colour also re-tints buttons and links. Pure CSS transition + one passive scroll check; honours "reduce motion" and loads only on pages that use it.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 				'popover'      => true,
 				'show_borders' => false,
 				'value'        => array( 'mode' => 'off' ),
@@ -167,7 +167,7 @@ endif;
 
 /* Inject into the SECTION's Animations tab only (inside the animation-stack organizer). */
 add_filter( 'fw_shortcode_get_options', function ( $options, $tag = '' ) {
-	if ( $tag !== 'section' || ! is_array( $options ) || ! function_exists( 'upw_get_color_shift_fields' ) ) {
+	if ( ! in_array( $tag, upw_anim_layout_tags(), true ) || ! is_array( $options ) || ! function_exists( 'upw_get_color_shift_fields' ) ) {
 		return $options;
 	}
 	if ( ! isset( $options['tab_animation']['options'] ) || ! is_array( $options['tab_animation']['options'] ) ) {

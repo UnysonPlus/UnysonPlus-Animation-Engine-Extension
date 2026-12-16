@@ -11,6 +11,20 @@
  * (e.g. upw_prlx_slider) that delegate here — the call sites don't change, only the logic is DRY.
  */
 
+if ( ! function_exists( 'upw_anim_layout_tags' ) ) :
+	/**
+	 * The layout elements whose Animations tab offers the section-level effects (Scrollytelling, Card
+	 * Stack, Horizontal Scroll, Scroll Loop, Motion Sequence, Scroll Color Shift). The effects act on the
+	 * element's own items: a Section's columns, a Flexbox's items.
+	 *
+	 * @return string[] Shortcode tags.
+	 */
+	function upw_anim_layout_tags() {
+		/** Filters the layout shortcode tags that get the Animation Engine's section-level effects. */
+		return (array) apply_filters( 'upw_anim_layout_tags', array( 'section', 'flexbox' ) );
+	}
+endif;
+
 if ( ! function_exists( 'upw_anim_slider' ) ) :
 	/**
 	 * A `slider` option field: value + min/max/step, plus an optional description.

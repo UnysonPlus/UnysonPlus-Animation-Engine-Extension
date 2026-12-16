@@ -39,10 +39,10 @@
 		try { s = JSON.parse(el.getAttribute('data-image-trail') || '{}'); } catch (e) { return; }
 		if (!layer || !layer.animate || !window.upwAnimRaf) { return; }
 
-		// The area the pointer is followed over: this element, or the whole Section.
+		// The area the pointer is followed over: this element, or the whole Section (or Flexbox).
 		var host = el;
 		if (el.classList.contains('sc-itrail--section')) {
-			host = el.closest('section') || el.parentElement || el;
+			host = window.upwBandOf(el) || el;
 			host.classList.add('sc-itrail-host');
 			if (el.parentElement !== host) { host.insertBefore(el, host.firstChild); }
 		}

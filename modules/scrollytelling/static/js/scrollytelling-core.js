@@ -1,7 +1,7 @@
 /**
  * Animation Engine — Scrollytelling core.
  *
- * For each `.upw-story` Section: one column is pinned as the MEDIA panel (its direct content items
+ * For each `.upw-story` Section (or Flexbox, whose items stand in for the columns): one column is pinned as the MEDIA panel (its direct content items
  * become stacked layers) while the other column's STEPS scroll past. As each step crosses the
  * trigger line, the matching media layer (by index) is activated — the per-style CSS/JS does the
  * visual (crossfade / slide / zoom / wipe / blur / ken-burns / parallax / pixelate).
@@ -22,11 +22,33 @@
 
 	// Walk down single-child wrappers (fw-col > inner > ...) to the level holding the real items.
 	function contentKids(node) {
-		var n = node;
+		var n = node, flex = n && n.classList.contains('fw-flexbox') ? window.upwHostItems(n) : null;
+		if (flex && flex.items.length > 1) { return flex.items; } // a Flexbox: its items, without its own decoration
+		if (flex) { n = flex.items[0] || n; }
 		while (n && n.children && n.children.length === 1 && n.children[0].nodeType === 1) {
 			n = n.children[0];
 		}
 		return n ? Array.prototype.filter.call(n.children, function (c) { return c.nodeType === 1; }) : [];
+	}
+
+	// The row of columns: { row, cols }. A classic Section has a real one. In a Flexbox the items are the columns and
+	// the box around them is the row; `wrap` (the Stage, whose row is pinned inside the tall host) puts them in a row
+	// of their own when that box is the host itself.
+	function rowOf(el, wrap) {
+		var flex = window.upwHostItems ? window.upwHostItems(el) : null;
+		if (flex) {
+			var box = flex.box;
+			if (wrap && box === el && flex.items.length) {
+				box = document.createElement('div');
+				el.insertBefore(box, flex.items[0]);
+				flex.items.forEach(function (c) { box.appendChild(c); });
+			}
+			return { row: box, cols: flex.items, flex: true };
+		}
+		var row = el.querySelector('.fw-row') || el.querySelector('[class*="fw-row"]');
+		return row ? { row: row, cols: Array.prototype.filter.call(row.children, function (c) {
+			return c.nodeType === 1 && /(^|\s)fw-col/.test(c.className);
+		}) } : null;
 	}
 
 	var tracked = [];
@@ -131,12 +153,9 @@
 	function setupStage(el, teardown) {
 		var prog = el.getAttribute('data-story-progress') || 'dots';
 		var sceneLen = parseFloat(el.getAttribute('data-story-scenelen')) || 1;
-		var row = el.querySelector('.fw-row') || el.querySelector('[class*="fw-row"]');
-		if (!row) { return false; }
-		var scenes = Array.prototype.filter.call(row.children, function (c) {
-			return c.nodeType === 1 && /(^|\s)fw-col/.test(c.className);
-		});
-		if (scenes.length < 1) { return false; }
+		var found = rowOf(el, true);
+		if (!found || found.cols.length < 1) { return false; }
+		var row = found.row, scenes = found.cols;
 
 		// Persistent layer(s): a scene column marked `upw-story-persist` stays visible the WHOLE
 		// time (it does not cross-fade) while the remaining "beat" scenes play in order over it.
@@ -154,7 +173,9 @@
 		// letting the child's motion (scatter in/hold/out) sync to when that scene enters and leaves.
 		beats.forEach(function (s, k) { s.__beatIndex = k; });
 
-		el.classList.add('upw-story--stage');
+		// The scenes were plain visible columns until now: stack them without a transition, or every
+		// scene but the first would fade out over the opening one.
+		el.classList.add('upw-story--boot', 'upw-story--stage');
 		// Clip the scrollbar-gutter overshoot of the 100vw full-bleed stage at the root (see base.css
 		// `html.upw-fullbleed`) — kills the stray horizontal scrollbar without breaking the sticky pin.
 		document.documentElement.classList.add('upw-fullbleed');
@@ -167,9 +188,11 @@
 		el.style.height = 'calc(' + (beats.length * sceneLen * 100) + 'vh + var(--story-h, 100vh))';
 
 		row.classList.add('upw-story-stage');
+		if (found.flex) { row.classList.add('upw-story-stage--flex'); }
 		scenes.forEach(function (s) { s.classList.add('upw-story-layer', 'upw-story-scene'); });
 		// Group runs of 2+ consecutive CTA children (a/button) into a side-by-side row.
 		scenes.forEach(function (s) {
+			if (/(^|\s)fw-(flex|grid|free)(\s|$)/.test(s.className)) { return; } // a Flexbox scene lays its buttons out itself
 			var run = [];
 			var flush = function () {
 				if (run.length > 1) {
@@ -341,6 +364,9 @@
 		activate(0);
 		if (backdrop) { backdrop.update(0); }
 		bdApply(0);
+		requestAnimationFrame(function () {
+			requestAnimationFrame(function () { el.classList.remove('upw-story--boot'); });
+		});
 		return true;
 	}
 
@@ -355,7 +381,7 @@
 		var prog  = el.getAttribute('data-story-progress') || 'dots';
 
 		// Reduced motion / mobile-disabled: leave the Section as plain columns (linear fallback).
-		if (reduce || (cfg.disableMobile && isMobile)) { return; }
+		if (reduce || (cfg.disableMobile && isMobile)) { el.classList.add('upw-story--plain'); return; }
 
 		// Full-screen Stage layout branches off before the panel/steps wiring.
 		if (el.getAttribute('data-story-layout') === 'stage') {
@@ -366,15 +392,13 @@
 					el.__upwStoryCleanup = [];
 				};
 				tracked.push(el);
-			}
+			} else { el.classList.add('upw-story--plain'); } // not a stage after all: show every column
 			return;
 		}
 
-		var row = el.querySelector('.fw-row') || el.querySelector('[class*="fw-row"]');
-		if (!row) { return; }
-		var cols = Array.prototype.filter.call(row.children, function (c) {
-			return c.nodeType === 1 && /(^|\s)fw-col/.test(c.className);
-		});
+		var found = rowOf(el, false);
+		if (!found) { return; }
+		var row = found.row, cols = found.cols;
 		if (cols.length < 2) { return; } // need a media column + a steps column
 
 		var mediaCol = (side === 'right') ? cols[cols.length - 1] : cols[0];
@@ -390,6 +414,15 @@
 		el.style.setProperty('--story-h', (parseFloat(el.getAttribute('data-story-h')) || 100) + 'vh');
 		el.style.setProperty('--story-trans', (parseFloat(el.getAttribute('data-story-trans')) || 0.6) + 's');
 		el.style.setProperty('--story-intensity', (parseFloat(el.getAttribute('data-story-intensity')) || 0.5));
+
+		// Flexbox items only have a width when they were given one; without it the media panel, whose layers are
+		// stacked out of the flow, would collapse to nothing. Those share the row evenly.
+		if (found.flex) {
+			row.classList.add('upw-story-row');
+			cols.forEach(function (c) {
+				if (!/(^|\s)fw-(span|fifth|w|grow|col)-/.test(c.className) && getComputedStyle(c).flexBasis === 'auto') { c.classList.add('upw-story-even'); }
+			});
+		}
 
 		// Tag the DOM so the CSS pins the media, stacks the layers and paces the steps.
 		mediaCol.classList.add('upw-story-media');

@@ -16,3 +16,16 @@
 /* Tilted / fanned stack styles rotate cards past the screen edge; clip the stack sideways only
    (overflow-x: clip keeps position: sticky working, unlike overflow: hidden). */
 .upw-sticky-stack { overflow-x: clip; }
+
+/* A Flexbox whose items sit side by side: one above the other, full width, for the stack. Its gap stays. */
+.upw-ss-col.upw-ss-col {
+	display: flex !important;
+	flex-direction: column !important;
+	flex-wrap: nowrap !important;
+}
+.upw-ss-col.upw-ss-col > * {
+	flex: 0 0 auto !important;
+	width: 100% !important;
+	max-width: 100% !important;
+}
+.fw-flex > .upw-ss-col { flex-grow: 1 !important; }

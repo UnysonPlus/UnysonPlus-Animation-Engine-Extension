@@ -7,8 +7,8 @@
  *
  * Turns a Section's stacked child cards (its columns) into the "deck of cards" scroll effect
  * (Apple / Stripe): each card pins to the top in turn, and as the next card slides up over it the
- * covered card eases down in scale for depth. Section-level, so it is injected only into the
- * Section's Animations tab (like the Infinite Scroll Loop module), landing inside the
+ * covered card eases down in scale for depth. Injected only into the Section's and the
+ * Flexbox's Animations tab (like the Infinite Scroll Loop module), landing inside the
  * animation-stack organizer as its own card + inserter tile.
  *
  * Pure CSS `position:sticky` + one passive scroll listener for the scale — no library. Assets load
@@ -31,7 +31,7 @@ if ( ! function_exists( 'upw_sticky_stack_enabled' ) ) :
 endif;
 
 /**
- * The Sticky Card Stack control (Section only). A popover image-picker multi-picker keyed
+ * The Sticky Card Stack control (Section and Flexbox). A popover image-picker multi-picker keyed
  * `sticky_stack`, picker id `mode`, so it stays compact like the other engine controls.
  */
 if ( ! function_exists( 'sc_get_sticky_stack_fields' ) ) :
@@ -56,8 +56,8 @@ if ( ! function_exists( 'sc_get_sticky_stack_fields' ) ) :
 			'gap'        => $slider( __( 'Stagger (px)', 'fw' ), 18, 0, 80, 2, __( 'How much each stacked card peeks below the one above.', 'fw' ) ),
 			'heading_first' => array(
 				'type'         => 'switch',
-				'label'        => __( 'First column is a heading', 'fw' ),
-				'desc'         => __( 'Keep the first column of the Section out of the stack, so it can hold a heading or intro that scrolls normally above the cards. (Any column with the CSS class upw-ss-skip is also left out.)', 'fw' ),
+				'label'        => __( 'First column / item is a heading', 'fw' ),
+				'desc'         => __( 'Keep the first column (in a Flexbox, the first item) out of the stack, so it can hold a heading or intro that scrolls normally above the cards. (Anything with the CSS class upw-ss-skip is also left out.)', 'fw' ),
 				'value'        => 'no',
 				'left-choice'  => array( 'value' => 'no', 'label' => __( 'No', 'fw' ) ),
 				'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
@@ -102,8 +102,8 @@ if ( ! function_exists( 'sc_get_sticky_stack_fields' ) ) :
 			'sticky_stack' => array(
 				'type'         => 'multi-picker',
 				'label'        => __( 'Card Stack', 'fw' ),
-				'desc'         => __( 'Pin this Section\'s cards (its columns) one after another as you scroll — a stacking "deck of cards". Pick a style, then tune it. Build the Section with 2+ full-width columns as the cards.', 'fw' ),
-				'help'         => __( 'Card Stack (Animation Engine): the Apple / Stripe "deck of cards" scroll effect, in 11 styles — Card Stack, Scale & Fade, Fade / Blur / 3D-Tilt under, Fan, Messy, Side offset, Peel away, Push conveyor and Grow in. Each direct card of the Section is position:sticky and pins in turn; a passive scroll listener transforms the cards per style. No library. Honours "reduce motion" (cards just stack normally) and loads only on pages that use it. Section only — it needs its cards stacked vertically, so it isn\'t offered on grid collections like the Gallery.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
+				'desc'         => __( 'Pin the cards one after another as you scroll — a stacking "deck of cards". Pick a style, then tune it. The cards are the Section\'s full-width columns or the Flexbox\'s items (2 or more); a Flexbox that lays its items side by side stacks them for this effect.', 'fw' ),
+				'help'         => __( 'Card Stack (Animation Engine): the Apple / Stripe "deck of cards" scroll effect, in 11 styles — Card Stack, Scale & Fade, Fade / Blur / 3D-Tilt under, Fan, Messy, Side offset, Peel away, Push conveyor and Grow in. Each direct card is position:sticky and pins in turn; a passive scroll listener transforms the cards per style. No library. Honours "reduce motion" (cards just stack normally) and loads only on pages that use it. On Sections and Flexboxes — it needs its cards stacked vertically, so it isn\'t offered on grid collections like the Gallery.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 				'popover'      => true,
 				'show_borders' => false,
 				'value'        => array( 'mode' => 'off' ),
@@ -135,11 +135,11 @@ endif;
 /**
  * Inject the Card Stack control into the SECTION's Animations tab only, inside the animation-stack
  * organizer (mirrors the Scroll Loop module) so it becomes a card + inserter tile like the other
- * modules. Section only: the effect stacks cards VERTICALLY (position:sticky), which suits a
+ * modules. Section and Flexbox only: the effect stacks cards VERTICALLY (position:sticky), which suits a
  * Section's full-width columns but not a grid collection (Gallery, …).
  */
 add_filter( 'fw_shortcode_get_options', function ( $options, $tag = '' ) {
-	if ( $tag !== 'section' || ! is_array( $options ) || ! function_exists( 'sc_get_sticky_stack_fields' ) || ! upw_sticky_stack_enabled() ) {
+	if ( ! in_array( $tag, upw_anim_layout_tags(), true ) || ! is_array( $options ) || ! function_exists( 'sc_get_sticky_stack_fields' ) || ! upw_sticky_stack_enabled() ) {
 		return $options;
 	}
 	if ( ! isset( $options['tab_animation']['options'] ) || ! is_array( $options['tab_animation']['options'] ) ) {
@@ -167,7 +167,7 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 	if ( ! in_array( $mode, upw_sticky_stack_styles(), true ) ) {
 		return $attr;
 	}
-	// Card Stack is a Section-only vertical-stack effect — never stamp a grid COLLECTION element
+	// Card Stack is a Section / Flexbox vertical-stack effect — never stamp a grid COLLECTION element
 	// (Gallery, …), so any stale sticky_stack atts left from earlier testing render nothing.
 	if ( function_exists( 'sc_anim_collection_items' ) ) {
 		$base = isset( $atts['base_class'] ) ? (string) $atts['base_class'] : '';

@@ -32,7 +32,8 @@
 	transition: opacity var(--story-trans, 0.6s) ease;
 }
 .upw-story .upw-story-layer.is-active { opacity: 1; }
-.upw-story .upw-story-layer > * { width: 100%; height: 100%; }
+/* (A Flexbox used as a Stage scene keeps the layout of its own items.) */
+.upw-story .upw-story-layer:where(:not(.upw-story-scene.fw-flexbox)) > * { width: 100%; height: 100%; }
 .upw-story .upw-story-layer img,
 .upw-story img.upw-story-layer {
 	width: 100%;
@@ -174,7 +175,7 @@ html.upw-fullbleed { overflow-x: clip; }
    is-active (via the layer rules) so a RANGED persist can cross-fade out when out of range. */
 .upw-story--stage .upw-story-scene--persist { pointer-events: none; }
 /* Neutralize the panel-layout layer sizing for scene content. */
-.upw-story--stage .upw-story-scene > * {
+.upw-story--stage .upw-story-scene:where(:not(.fw-flexbox)) > * {
 	width: auto;
 	height: auto;
 	max-width: 100%;
@@ -186,9 +187,113 @@ html.upw-fullbleed { overflow-x: clip; }
 	gap: 14px;
 	margin-top: 12px;
 }
+/* The stage is a grid row, so the row's gutters reach it and the backdrop (a direct child):
+ * they pulled the stage up, pushed the backdrop down and inset it at both sides. */
+.upw-story--stage .upw-story-stage { margin-top: 0; margin-bottom: 0; }
+.upw-story--stage .upw-story-stage > .upw-story-backdrop {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+/* The same gutters stretched the progress rail over the stage, with its dots at the left edge. */
+.upw-story--stage .upw-story-stage > .upw-story-progress { width: auto; margin: 0; padding: 0; }
+.upw-story--stage .upw-story-stage > .upw-story-progress--bar { width: 3px; }
+/* Before the script runs the scenes are ordinary columns (or Flexbox items). Show the first one as the full
+ * screen it is about to become and take the others out of the page, so they do not flash over each other and
+ * the next section does not show below a short one. Phones keep them (they stack there), and so do reduced
+ * motion and no JavaScript. All of it is an animation that lets go after 3 s, if the script never arrives. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+	.fw-page-builder-content > section.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) { animation: upw-story-wait-host 3s step-end; }
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > * > .fw-row > [class*="fw-col"],
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain).fw-flexbox > :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill):not(:only-child),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-container > .fw-flexbox:only-child > :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-flexbox:only-child > :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-container > .fw-flexbox:not(:only-child),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-flexbox:not(:only-child) {
+		animation: upw-story-wait-first 3s step-end;
+	}
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > * > .fw-row > [class*="fw-col"] ~ [class*="fw-col"],
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain).fw-flexbox > :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill) ~ :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-container > .fw-flexbox:only-child > :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill) ~ :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-flexbox:only-child > :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill) ~ :not(.fw-flexbox__link, .pattern-layer, .sc-shape-divider, .fs-background-container, .upw-bg-layer, .sc-bg-fill),
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-container > .fw-flexbox ~ .fw-flexbox,
+	.upw-story[data-story-layout="stage"]:not(.upw-story--stage, .upw-story--plain) > .fw-flexbox ~ .fw-flexbox {
+		animation: upw-story-wait 3s step-end;
+	}
+}
+@keyframes upw-story-wait { from { visibility: hidden; position: absolute; } }
+@keyframes upw-story-wait-host { from { padding-top: 0; padding-bottom: 0; } }
+@keyframes upw-story-wait-first {
+	from {
+		display: flex;
+		flex: 0 0 100%;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		min-height: 100vh;
+		margin-top: 0;
+		margin-bottom: 0;
+	}
+}
+/* Set by the script for the first frames only. */
+.upw-story--boot .upw-story-layer { transition: none !important; }
+/* No automatic section spacing above and below a full-screen stage. The section's own
+ * Top / Bottom Spacing (.pt- / .pb-, !important) still applies. */
+.fw-page-builder-content > section.upw-story--stage { padding-top: 0; padding-bottom: 0; }
 /* A boxed container's side padding would offset the full-bleed math — zero it. */
 .upw-story--stage .fw-container { padding-left: 0; padding-right: 0; }
 .upw-story--stage .upw-story-progress { z-index: 3; }
+
+/* ---------------------------------------------------------------------------
+ * Flexbox hosts. The items of a Flexbox stand in for the columns; its layout
+ * classes (fw-flex, fw-grid, fw-span-N, …) are often !important, so the few
+ * properties the effect owns are too.
+ * ------------------------------------------------------------------------- */
+.upw-story--stage.fw-flexbox {
+	display: block !important;
+	max-width: none !important;
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+}
+.upw-story--stage .upw-story-stage--flex {
+	display: block !important;
+	max-width: none !important;
+	min-height: 0 !important;
+	padding: 0 !important;
+	margin-right: 0;
+}
+.upw-story--stage .upw-story-stage--flex > .upw-story-scene {
+	width: 100% !important;
+	max-width: 100% !important;
+	margin: 0;
+}
+/* A Flexbox scene or step keeps the direction its author chose (a row unless set to column); anything
+ * not chosen is centred, as in a column scene. */
+.upw-story-scene.fw-flex,
+.upw-story-step.fw-flex,
+.upw-story-scene.fw-flexbox:has(> [class*="fw-span-"]),
+.upw-story-step.fw-flexbox:has(> [class*="fw-span-"]) {
+	flex-direction: row;
+	align-items: center;
+	align-content: center;
+}
+.upw-story-scene.fw-grid { align-content: center; }
+
+/* Panel layout: the media item and the steps item. */
+.upw-story[data-story-side="top"] .upw-story-row { display: block !important; }
+/* (The class is doubled because the row can be the story element itself.) */
+.upw-story-row.upw-story-row > .upw-story-media { align-self: flex-start !important; }
+.upw-story-row.upw-story-row > .upw-story-steps.fw-flex { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch; }
+.upw-story-row.upw-story-row > .upw-story-steps.fw-grid { display: block !important; }
+/* A Flexbox that wraps the two items fills its host instead of shrinking to its content. */
+.upw-story.fw-flexbox > .upw-story-row { flex: 1 1 100%; min-width: 0; }
+@media (min-width: 768px) {
+	.upw-story-row.upw-story-row > .upw-story-even { flex: 1 1 0; min-width: 0; }
+}
 
 /* Backdrop present → default scene copy to a legible light treatment (photographic backdrops are
  * almost always dark). DEFAULT ONLY: a per-element colour option emits its own inline style/class

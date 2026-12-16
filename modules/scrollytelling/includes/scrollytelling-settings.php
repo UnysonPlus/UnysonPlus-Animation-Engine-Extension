@@ -5,10 +5,10 @@
 /**
  * Animation Engine — Scrollytelling module: options declaration.
  *
- * Builds the Section-only "Scrollytelling" multi-picker (a popover image-picker keyed
+ * Builds the "Scrollytelling" multi-picker (a popover image-picker keyed
  * `scrollytelling`, picker id `mode`), mirroring the Sticky Card Stack control. One shared options
  * group is revealed under every style; a single `intensity` knob drives whatever that style does.
- * Injected into the Section's Animations tab by scrollytelling-render.php.
+ * Injected into the Section's and the Flexbox's Animations tab by scrollytelling-render.php.
  */
 
 if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
@@ -31,7 +31,7 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 			'layout' => array(
 				'type'    => 'select',
 				'label'   => __( 'Layout', 'fw' ),
-				'desc'    => __( 'Media Panel pins one column as media while the other column\'s steps scroll (the classic layout). Full-screen Stage turns EVERY column into a full-viewport scene — scene 1, scene 2, … play in order as the visitor scrolls, with an optional Backdrop (image sequence / video / image) scrubbing behind them. Build a Stage story with one column per scene.', 'fw' ),
+				'desc'    => __( 'Media Panel pins one column as media while the other column\'s steps scroll (the classic layout). Full-screen Stage turns EVERY column into a full-viewport scene — scene 1, scene 2, … play in order as the visitor scrolls, with an optional Backdrop (image sequence / video / image) scrubbing behind them. Build a Stage story with one column per scene (in a Flexbox, one item per scene).', 'fw' ),
 				'value'   => 'panel',
 				'choices' => array(
 					'panel' => __( 'Media Panel + Steps', 'fw' ),
@@ -195,8 +195,8 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 			'scrollytelling' => array(
 				'type'         => 'multi-picker',
 				'label'        => __( 'Scrollytelling', 'fw' ),
-				'desc'         => __( 'Pin one column as a media panel while the other column\'s steps scroll past — the pinned media swaps to match the active step (Apple / Stripe style). Build the Section with TWO columns: one holds the media layers (stack N images), the other holds N step blocks. Step 1 shows media 1, step 2 shows media 2, and so on.', 'fw' ),
-				'help'         => __( 'Scrollytelling (Animation Engine): a pinned-media narrative — one column pins while the other\'s steps scroll, and the media transitions per step (Crossfade, Slide, Zoom, Clip Wipe, Blur, Ken Burns, Parallax Depth, Pixelate). Media layers map to steps by index. Pure CSS sticky + IntersectionObserver; honours "reduce motion" (media shows statically above each step) and loads only on pages that use it. Section only.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
+				'desc'         => __( 'Pin one column as a media panel while the other column\'s steps scroll past — the pinned media swaps to match the active step (Apple / Stripe style). Build it with TWO columns, or a Flexbox with TWO items: one holds the media layers (stack N images), the other holds N step blocks. Step 1 shows media 1, step 2 shows media 2, and so on.', 'fw' ),
+				'help'         => __( 'Scrollytelling (Animation Engine): a pinned-media narrative — one column pins while the other\'s steps scroll, and the media transitions per step (Crossfade, Slide, Zoom, Clip Wipe, Blur, Ken Burns, Parallax Depth, Pixelate). Media layers map to steps by index. Pure CSS sticky + IntersectionObserver; honours "reduce motion" (media shows statically above each step) and loads only on pages that use it. On Sections and Flexboxes.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 				'popover'      => true,
 				'show_borders' => false,
 				'value'        => array( 'mode' => 'off' ),

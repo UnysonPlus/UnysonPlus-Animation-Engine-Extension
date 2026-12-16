@@ -10,7 +10,7 @@ every module (and its picker swatches) consistent, so we stop re-solving the sam
 
 A "module" adds one effect to the per-element **Animations** tab (via the `animation-stack`
 "Add Animation" inserter). Reference modules: **`hover`** (per-element, the canonical multi-style
-picker) and **`scroll-loop`** / **`sticky-stack`** (Section-only).
+picker) and **`scroll-loop`** / **`sticky-stack`** (Section and Flexbox).
 
 ---
 
@@ -120,7 +120,8 @@ $fields['<mod>'] = array(
 ```
 
 - **Per-element module** → append the field on the **`sc_animation_fields`** filter (like `hover`).
-- **Section-only module** → hook **`fw_shortcode_get_options`** (`$tag === 'section'`) and inject the
+- **Section / Flexbox module** → hook **`fw_shortcode_get_options`** (`in_array( $tag, upw_anim_layout_tags(), true )`;
+  in JS find the columns or items with `window.upwHostItems( host )`) and inject the
   field **inside the organizer**, not beside it:
   `$options['tab_animation']['options']['animation_stack']['options']` (see `scroll-loop` /
   `sticky-stack`). A fallback appends flat if the container isn't present.

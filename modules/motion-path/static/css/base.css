@@ -16,4 +16,5 @@
 
 /* An element travelling a path can leave the screen sideways; clip its section so the page itself
    never gets wider than the screen (sideways only; no scroll container, sticky still works). */
-section:has(.sc-motion-path) { overflow-x: clip; }
+section:has(.sc-motion-path),
+.fw-page-builder-content > .fw-flexbox:has(.sc-motion-path) { overflow-x: clip; }

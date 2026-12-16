@@ -12,7 +12,7 @@
     function corner(p) { return 'upw-sp--' + (({ br: 'br', bl: 'bl', tr: 'tr', tl: 'tl' })[p] || 'br'); }
     function build(k) {
       if (k === 'dots') {
-        var secs = Array.prototype.slice.call(document.querySelectorAll('.fw-section, section, .upw-section'))
+        var secs = Array.prototype.slice.call(document.querySelectorAll('.fw-section, section, .upw-section, .fw-page-builder-content > .fw-flexbox'))
           .filter(function (s) { return s.offsetParent !== null && s.offsetHeight > 80; });
         if (secs.length < 2) return null;
         var side = pos === 'left' ? 'left' : 'right';

@@ -16,7 +16,8 @@
  * the page. Only the X axis is clipped — `overflow-y` stays visible, so parts still bleed vertically and no
  * scroll container is created (a pinned sticky stage keeps working). `clip` (not hidden) also adds no
  * scroll container. Scoped via :has() so it touches only the section(s) that actually hold a reveal. */
-section:has(.sc-ireveal) { overflow-x: clip; }
+section:has(.sc-ireveal),
+.fw-page-builder-content > .fw-flexbox:has(.sc-ireveal) { overflow-x: clip; }
 .sc-ireveal__layer {
 	position: absolute;
 	inset: 0;

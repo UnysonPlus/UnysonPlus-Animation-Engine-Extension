@@ -7,7 +7,7 @@
  *
  * Pins a Section for the duration of a scroll and translates its cards (columns) sideways, so the
  * page scrolls DOWN while the content moves ACROSS — the classic gallery / timeline / feature-strip
- * effect. Section-level, injected only into the Section's Animations tab (like Scroll Loop), landing
+ * effect. Injected only into the Section's and the Flexbox's Animations tab (like Scroll Loop), landing
  * inside the animation-stack organizer as its own card + inserter tile.
  *
  * Pure CSS `position:sticky` + one passive scroll listener for the translate — no library. Assets
@@ -112,8 +112,8 @@ if ( ! function_exists( 'sc_get_hscroll_fields' ) ) :
 			'horizontal_scroll' => array(
 				'type'         => 'multi-picker',
 				'label'        => __( 'Horizontal Scroll', 'fw' ),
-				'desc'         => __( 'Pin this Section and move its cards (columns) sideways as the visitor scrolls down — a gallery / timeline strip. Pick a style, then tune it. Build the Section with 2+ columns as the panels.', 'fw' ),
-				'help'         => __( 'Horizontal Scroll Section (Animation Engine): pins the Section and translates its panel row across on scroll, in several styles — standard, reverse, snap, parallax, center-focus, 3D carousel and velocity-skew — plus a free drag-through mode. Pure sticky + one passive scroll listener, no library. Honours "reduce motion" (panels flow normally) and loads only on pages that use it. Section only.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
+				'desc'         => __( 'Pin this Section or Flexbox and move its cards sideways as the visitor scrolls down — a gallery / timeline strip. Pick a style, then tune it. The panels are the Section\'s columns or the Flexbox\'s items (2 or more).', 'fw' ),
+				'help'         => __( 'Horizontal Scroll Section (Animation Engine): pins the Section or Flexbox and translates its panel row across on scroll, in several styles — standard, reverse, snap, parallax, center-focus, 3D carousel and velocity-skew — plus a free drag-through mode. Pure sticky + one passive scroll listener, no library. Honours "reduce motion" (panels flow normally) and loads only on pages that use it. On Sections and Flexboxes.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 				'popover'      => true,
 				'show_borders' => false,
 				'value'        => array( 'mode' => 'off' ),
@@ -139,7 +139,7 @@ endif;
  * Inject into the SECTION's Animations tab only, inside the animation-stack organizer.
  */
 add_filter( 'fw_shortcode_get_options', function ( $options, $tag = '' ) {
-	if ( $tag !== 'section' || ! is_array( $options ) || ! function_exists( 'sc_get_hscroll_fields' ) || ! upw_hscroll_enabled() ) {
+	if ( ! in_array( $tag, upw_anim_layout_tags(), true ) || ! is_array( $options ) || ! function_exists( 'sc_get_hscroll_fields' ) || ! upw_hscroll_enabled() ) {
 		return $options;
 	}
 	if ( ! isset( $options['tab_animation']['options'] ) || ! is_array( $options['tab_animation']['options'] ) ) {

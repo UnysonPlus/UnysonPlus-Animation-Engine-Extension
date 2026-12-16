@@ -958,7 +958,7 @@
 		var bgMode = root.getAttribute('data-webgl-bg') === '1';
 		var sectionEl = null;
 		if (bgMode) {
-			sectionEl = root.closest('section') || root.parentElement;
+			sectionEl = window.upwBandOf ? window.upwBandOf(root) : (root.closest('section') || root.parentElement);
 			if (sectionEl) {
 				sectionEl.classList.add('fw-webgl-host');
 				if (root.parentElement !== sectionEl) {

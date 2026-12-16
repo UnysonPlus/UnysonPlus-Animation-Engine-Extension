@@ -25,6 +25,40 @@
 .upw-hscroll[data-hs-panel="80vw"]  .upw-hs-panel { flex-basis: 80vw; }
 .upw-hscroll[data-hs-panel="100vw"] .upw-hs-panel { flex-basis: 100vw; }
 
+/* Flexbox hosts: the items are the panels. The layout classes they carry (fw-flex, fw-grid, a custom
+   width) are often !important, so the track's own layout is too. */
+.upw-hscroll.upw-hs-on.fw-flexbox {
+	display: block !important;
+	box-sizing: border-box;
+	max-width: none !important;
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+}
+.upw-hs-pin .upw-hs-track--flex {
+	display: flex !important;
+	flex: 0 0 100% !important;
+	flex-direction: row !important;
+	flex-wrap: nowrap !important;
+	justify-content: flex-start !important;
+	box-sizing: border-box;
+	width: 100% !important;
+	max-width: none !important;
+	min-width: 0;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+}
+/* The content width the host had, kept as side margins now that the strip runs the full width. */
+.upw-hs-pin .upw-hs-track--capped {
+	padding-left: max(0px, calc((100% - var(--hs-cap)) / 2)) !important;
+	padding-right: max(0px, calc((100% - var(--hs-cap)) / 2)) !important;
+}
+.upw-hs-track--flex > .upw-hs-panel { flex-shrink: 0 !important; }
+.upw-hscroll[data-hs-panel="auto"] .upw-hs-track--flex > .upw-hs-panel { max-width: 100%; }
+.upw-hscroll[data-hs-panel="auto"] .upw-hs-track--grid > .upw-hs-panel { width: var(--hs-cell); max-width: none; }
+.upw-hscroll[data-hs-panel="60vw"] .upw-hs-track--flex > .upw-hs-panel { flex: 0 0 60vw !important; max-width: none !important; }
+.upw-hscroll[data-hs-panel="80vw"] .upw-hs-track--flex > .upw-hs-panel { flex: 0 0 80vw !important; max-width: none !important; }
+.upw-hscroll[data-hs-panel="100vw"] .upw-hs-track--flex > .upw-hs-panel { flex: 0 0 100vw !important; max-width: none !important; }
+
 /* Drag / Flick — not pinned: a panel-height strip you grab and throw. */
 .upw-hs-pin.upw-hs-drag {
 	position: relative;

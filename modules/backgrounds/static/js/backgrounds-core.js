@@ -127,7 +127,11 @@
 			// Lift the real content above the layer.
 			Array.prototype.forEach.call(host.children, function (ch) {
 				if (ch.classList.contains('upw-bg-layer')) { return; }
-				if (getComputedStyle(ch).position === 'static') { ch.style.position = 'relative'; }
+				var cs = getComputedStyle(ch);
+				// A Flexbox's items sit right in it: keep any order they already have (a freeform layer, a
+				// stacked card, the Flexbox's own pattern / divider / link cover).
+				if (host.classList.contains('fw-flexbox') && (cs.zIndex !== 'auto' || ch.classList.contains('pattern-layer'))) { return; }
+				if (cs.position === 'static') { ch.style.position = 'relative'; }
 				ch.style.zIndex = '1';
 			});
 		});

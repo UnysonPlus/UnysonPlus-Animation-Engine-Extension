@@ -9,7 +9,7 @@
  * Motion entrance animations (Reveal / Stagger) play as ONE gsap.timeline() on a single trigger, in
  * document order — instead of each firing independently as it scrolls into view. This is the "timeline"
  * concept translated into a builder option: the steps ARE the children, and one knob (Overlap) tunes
- * how they flow one into the next. Section-level, injected only into the Section's Animations tab
+ * how they flow one into the next. Injected only into the Section's and the Flexbox's Animations tab
  * (like Sticky Card Stack / Scroll Loop). Reuses the Scroll Motion runtime (upw-gsap.js) — no new
  * front-end asset. Global on/off: Theme Settings → Animations → Effects.
  *
@@ -31,7 +31,7 @@ if ( ! function_exists( 'upw_motion_sequence_enabled' ) ) :
 endif;
 
 /**
- * The Motion Sequence control (Section only). An INLINE multi-picker keyed `motion_sequence`,
+ * The Motion Sequence control (Section and Flexbox). An INLINE multi-picker keyed `motion_sequence`,
  * picker id `mode` (Off / On) — one row until switched on, matching the engine's other controls.
  */
 if ( ! function_exists( 'sc_get_motion_sequence_fields' ) ) :
@@ -88,7 +88,7 @@ if ( ! function_exists( 'sc_get_motion_sequence_fields' ) ) :
 				// label isn't rendered twice.
 				'popover'      => true,
 				'label'        => __( 'Motion Sequence', 'fw' ),
-				'desc'         => __( 'Play this Section\'s child animations as one choreographed sequence, in order, on a single trigger — instead of each firing on its own. Give the children (heading, text, button, cards…) a Scroll Motion Reveal/Stagger, then turn this on.', 'fw' ),
+				'desc'         => __( 'Play the animations inside this Section or Flexbox as one choreographed sequence, in order, on a single trigger — instead of each firing on its own. Give the children (heading, text, button, cards…) a Scroll Motion Reveal/Stagger, then turn this on.', 'fw' ),
 				'help'         => __( 'Motion Sequence (Animation Engine): assembles the descendant Reveal/Stagger animations into ONE gsap.timeline() on the Section, in document order, with an Overlap knob for how they flow together. Other Scroll Motion effects inside the Section keep firing independently. Reuses the Scroll Motion runtime; honours "reduce motion".', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 				'show_borders' => false,
 				'value'        => array( 'mode' => 'off' ),
@@ -113,7 +113,7 @@ endif;
 
 /* Inject into the SECTION's Animations tab only, inside the animation-stack organizer. */
 add_filter( 'fw_shortcode_get_options', function ( $options, $tag = '' ) {
-	if ( $tag !== 'section' || ! is_array( $options ) || ! function_exists( 'sc_get_motion_sequence_fields' ) || ! upw_motion_sequence_enabled() ) {
+	if ( ! in_array( $tag, upw_anim_layout_tags(), true ) || ! is_array( $options ) || ! function_exists( 'sc_get_motion_sequence_fields' ) || ! upw_motion_sequence_enabled() ) {
 		return $options;
 	}
 	if ( ! isset( $options['tab_animation']['options'] ) || ! is_array( $options['tab_animation']['options'] ) ) {
