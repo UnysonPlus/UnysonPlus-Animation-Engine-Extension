@@ -120,13 +120,20 @@ $data .= ' data-ir-duration="' . esc_attr( $duration ) . '"';
 $data .= ' data-ir-drag-axis="' . esc_attr( $dragaxis ) . '"';
 if ( $pinned ) { $data .= ' data-ir-pin="1"'; }
 
+/* The shared wrapper (Advanced and Effects tabs) goes on the outermost element: the pinned spacer, or the reveal itself. */
+$atts['css_class'] = trim( ( $pinned ? 'sc-ireveal-pin' : implode( ' ', $classes ) ) . ' ' . ( isset( $atts['css_class'] ) ? $atts['css_class'] : '' ) );
+$wrap = function_exists( 'sc_build_wrapper_attr' ) ? sc_build_wrapper_attr( $atts ) : array( 'class' => $atts['css_class'] );
+$wrap['style'] = ( $pinned ? 'height:' . ( $pin_length + 1 ) . '00vh;' : ( $style ? implode( ';', $style ) . ';' : '' ) ) . ( ! empty( $wrap['style'] ) ? $wrap['style'] : '' );
+
 /* Pinned wrapper: a tall spacer with a sticky full-height stage the reveal fills. */
 if ( $pinned ) {
-	echo '<div class="sc-ireveal-pin" style="height:' . ( $pin_length + 1 ) . '00vh">'
+	echo '<div ' . fw_attr_to_html( $wrap ) . '>'
 		. '<div class="sc-ireveal-pin__stick">';
 }
 
-echo '<div class="' . esc_attr( implode( ' ', $classes ) ) . '" style="' . esc_attr( implode( ';', $style ) ) . '"' . $data . '>';
+echo $pinned
+	? '<div class="' . esc_attr( implode( ' ', $classes ) ) . '" style="' . esc_attr( implode( ';', $style ) ) . '"' . $data . '>'
+	: '<div ' . fw_attr_to_html( $wrap ) . $data . '>';
 
 /* Layers — list order is back → front (first = furthest back). */
 $z = 1;

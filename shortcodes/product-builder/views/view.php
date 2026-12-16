@@ -171,9 +171,15 @@ if ( ! function_exists( 'sc_product_builder_render' ) ) {
 		$lid_img   = sc_product_builder_img( sc_get( 'lid', $atts, null ), 'large' );
 		$uid       = 'pbuild-' . wp_unique_id();
 
+		// The shared wrapper: CSS ID and class, custom CSS, position (Advanced tab) and the Effects tab.
+		$atts['css_class'] = trim( $classes . ' ' . ( isset( $atts['css_class'] ) ? $atts['css_class'] : '' ) );
+		$wrap = function_exists( 'sc_build_wrapper_attr' ) ? sc_build_wrapper_attr( $atts ) : array( 'class' => $atts['css_class'] );
+		$wrap['style'] = $style . ( ! empty( $wrap['style'] ) ? $wrap['style'] : '' );
+		$wrap['id'] = ! empty( $wrap['id'] ) ? $wrap['id'] : $uid;
+
 		ob_start();
 		?>
-		<div class="<?php echo esc_attr( $classes ); ?>" id="<?php echo esc_attr( $uid ); ?>" style="<?php echo esc_attr( $style ); ?>" data-product-builder="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
+		<div <?php echo fw_attr_to_html( $wrap ); ?> data-product-builder="<?php echo esc_attr( wp_json_encode( $config ) ); ?>">
 			<div class="sc-pbuild__in">
 			<div class="sc-pbuild__stage" aria-hidden="true">
 				<?php if ( $base_img ) : ?><img class="sc-pbuild__base" src="<?php echo esc_url( $base_img[0] ); ?>" alt="" decoding="async" loading="lazy"><?php endif; ?>

@@ -84,6 +84,26 @@ $data  = ' data-seq-frames="' . esc_attr( wp_json_encode( $frames ) ) . '"';
 $data .= ' data-seq-mode="' . esc_attr( $mode ) . '"';
 $data .= ' data-seq-fit="' . esc_attr( $fit ) . '"';
 $data .= ' data-seq-dir="' . esc_attr( $dir ) . '"';
+if ( 'yes' === sc_get( 'smooth', $atts, 'no' ) && in_array( $mode, array( 'pin', 'inview' ), true ) ) {
+	$data .= ' data-seq-smooth="yes"';
+}
+// A lighter set for phones. A zip that cannot be read is simply not used: phones then get the main frames.
+$phone    = (array) sc_get( 'phone_frames', $atts, array() );
+$phone_id = isset( $phone['attachment_id'] ) ? (int) $phone['attachment_id'] : 0;
+if ( $phone_id && function_exists( 'upw_frame_zip_frames' ) ) {
+	$phone_urls = upw_frame_zip_frames( $phone_id );
+	if ( is_array( $phone_urls ) && $phone_urls ) {
+		$data .= ' data-seq-phone="' . esc_attr( wp_json_encode( $phone_urls ) ) . '"';
+	}
+}
+// The still picture: for reduced motion (the script reads the attribute) and without JavaScript.
+$still = (string) sc_get( 'still_frame', $atts, '' );
+if ( in_array( $still, array( 'first', 'middle', 'last' ), true ) ) {
+	$data .= ' data-seq-still="' . esc_attr( $still ) . '"';
+}
+$still_i  = 'last' === $still ? count( $frames ) - 1 : ( 'middle' === $still ? (int) floor( ( count( $frames ) - 1 ) / 2 ) : 0 );
+$still_i  = 'reverse' === $dir ? count( $frames ) - 1 - $still_i : $still_i;
+$noscript = '<noscript><img class="sc-seq__still" src="' . esc_url( $frames[ $still_i ] ) . '" alt=""' . ( 'contain' === $fit ? ' style="object-fit:contain"' : '' ) . '></noscript>';
 if ( 'auto' === $mode ) {
 	$data .= ' data-seq-fps="' . esc_attr( (string) max( 4, min( 60, (int) sc_get( 'fps', $atts, 24 ) ) ) ) . '"';
 	$data .= ' data-seq-loop="' . ( 'pingpong' === sc_get( 'loop', $atts, 'loop' ) ? 'pingpong' : 'loop' ) . '"';
@@ -93,14 +113,20 @@ if ( 'drag' === $mode ) {
 	$data .= ' tabindex="0" role="img" aria-roledescription="' . esc_attr__( '360° viewer', 'fw' ) . '" aria-label="' . esc_attr__( 'Drag, swipe or use the arrow keys to turn', 'fw' ) . '"';
 }
 
+$classes = 'pin' === $mode ? 'sc-seq sc-seq--pin' : 'sc-seq sc-seq--inview' . ( 'inview' !== $mode ? ' sc-seq--' . $mode : '' );
+$base_style = 'pin' === $mode ? '--seq-screens:' . ( $pinlen + 1 ) . ';' : 'height:' . $height . 'px;';
+$base_style .= '--seq-bg:' . $bg . ';';
+// The shared wrapper: CSS ID and class, custom CSS, position (Advanced tab) and the Effects tab.
+$atts['css_class'] = trim( $classes . ' ' . ( isset( $atts['css_class'] ) ? $atts['css_class'] : '' ) );
+$wrap = function_exists( 'sc_build_wrapper_attr' ) ? sc_build_wrapper_attr( $atts ) : array( 'class' => $atts['css_class'] );
+$wrap['style'] = $base_style . ( ! empty( $wrap['style'] ) ? $wrap['style'] : '' );
+
 if ( $mode === 'pin' ) {
-	$outer_style = '--seq-screens:' . ( $pinlen + 1 ) . ';--seq-bg:' . esc_attr( $bg ) . ';';
-	echo '<div class="sc-seq sc-seq--pin" style="' . esc_attr( $outer_style ) . '"' . $data . '>'
-		. '<div class="sc-seq__pin"><canvas class="sc-seq__canvas"></canvas></div>'
+	echo '<div ' . fw_attr_to_html( $wrap ) . $data . '>'
+		. '<div class="sc-seq__pin"><canvas class="sc-seq__canvas"></canvas>' . $noscript . '</div>'
 		. '</div>';
 } else {
-	$outer_style = 'height:' . $height . 'px;--seq-bg:' . esc_attr( $bg ) . ';';
-	echo '<div class="sc-seq sc-seq--inview' . ( 'inview' !== $mode ? ' sc-seq--' . $mode : '' ) . '" style="' . esc_attr( $outer_style ) . '"' . $data . '>'
-		. '<canvas class="sc-seq__canvas"></canvas>'
+	echo '<div ' . fw_attr_to_html( $wrap ) . $data . '>'
+		. '<canvas class="sc-seq__canvas"></canvas>' . $noscript
 		. '</div>';
 }

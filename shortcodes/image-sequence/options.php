@@ -84,6 +84,13 @@ $options = array(
 							),
 						),
 					),
+					'phone_frames' => array(
+						'label'       => __( 'Lighter frames for phones', 'fw' ),
+						'desc'        => __( 'Optional. A second .zip of the same sequence, with smaller or fewer pictures. Phones load this one instead, so the page stays light there. Empty = phones use the frames above.', 'fw' ),
+						'type'        => 'upload',
+						'images_only' => false,
+						'files_ext'   => array( 'zip' ),
+					),
 				),
 			),
 		),
@@ -136,11 +143,31 @@ $options = array(
 						'value'      => 2,
 						'properties' => array( 'min' => 1, 'max' => 6, 'step' => 1 ),
 					),
+					'smooth' => array(
+						'type'         => 'switch',
+						'label'        => __( 'Smooth — scroll modes', 'fw' ),
+						'desc'         => __( 'The sequence glides to where the scroll is, and each picture blends into the next, so it looks like a film and not like separate pictures.', 'fw' ),
+						'value'        => 'no',
+						'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+						'left-choice'  => array( 'value' => 'no', 'label' => __( 'No', 'fw' ) ),
+					),
 					'direction' => array(
 						'type'    => 'select',
 						'label'   => __( 'Direction', 'fw' ),
 						'value'   => 'forward',
 						'choices' => array( 'forward' => __( 'Forward', 'fw' ), 'reverse' => __( 'Reverse', 'fw' ) ),
+					),
+					'still_frame' => array(
+						'type'    => 'select',
+						'label'   => __( 'Still picture', 'fw' ),
+						'desc'    => __( 'Shown to visitors whose device asks for less motion, and when JavaScript is off. Pick the picture that tells the story on its own.', 'fw' ),
+						'value'   => '',
+						'choices' => array(
+							''       => __( 'Automatic', 'fw' ),
+							'first'  => __( 'First picture', 'fw' ),
+							'middle' => __( 'Middle picture', 'fw' ),
+							'last'   => __( 'Last picture', 'fw' ),
+						),
 					),
 				),
 			),
@@ -173,6 +200,16 @@ $options = array(
 						? sc_color_field_compact( array( 'label' => __( 'Background', 'fw' ), 'kind' => 'bg', 'value' => array( 'predefined' => '', 'custom' => '#0b0f1a' ) ) )
 						: array( 'type' => 'color-picker', 'label' => __( 'Background', 'fw' ), 'value' => '#0b0f1a' ),
 				),
+			),
+		),
+	),
+	'tab_advanced'  => array(
+		'title'   => __( 'Advanced', 'fw' ),
+		'type'    => 'tab',
+		'options' => array(
+			'advanced_settings' => array(
+				'type'    => 'group',
+				'options' => function_exists( 'sc_get_advanced_tab' ) ? sc_get_advanced_tab() : array(),
 			),
 		),
 	),
