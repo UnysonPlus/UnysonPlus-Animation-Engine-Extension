@@ -409,6 +409,9 @@ if ( ! function_exists( 'upw_effects_library_enqueue' ) ) {
 			),
 			'l10n'    => array(
 				'button'   => __( 'Effects library', 'fw' ),
+				'tab'      => __( 'Effects', 'fw' ),
+				'search'   => __( 'Search effects…', 'fw' ),
+				'none'     => __( 'No effects match.', 'fw' ),
 				'title'    => __( 'Effects library', 'fw' ),
 				'intro'    => __( 'Ready-made effects. Each one works on a phone, has a version for visitors who ask for less motion, and stays within the performance budget.', 'fw' ),
 				'add'      => __( 'Add to page', 'fw' ),

@@ -16,6 +16,7 @@
 .upw-fxl__grid { overflow: auto; padding: 18px 26px 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; grid-auto-rows: max-content; flex: 1 1 auto; min-height: 0; }
 .upw-fxl__card { border: 1px solid #e5e7eb; border-radius: 8px; display: flex; flex-direction: column; background: #fff; }
 .upw-fxl__card[hidden] { display: none; }
+.upw-fxl__none { grid-column: 1 / -1; margin: 0; padding: 40px 0; text-align: center; color: #50575e; }
 .upw-fxl__card:focus-visible, .upw-fxl__card:hover { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; outline: none; }
 .upw-fxl__card.is-missing { opacity: .55; }
 .upw-fxl__media { position: relative; overflow: hidden; border-radius: 7px 7px 0 0; aspect-ratio: 16 / 10; background: #0b0f1a; }

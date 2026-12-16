@@ -1,6 +1,6 @@
 /**
- * Effects Library (roadmap 12j): an "Effects library" button in the page builder's toolbar opens a short, curated
- * list of ready-made effects. Each card has a moving preview (plays on hover / focus, never by itself for visitors
+ * Effects Library (roadmap 12j): the "Effects" tab of the page builder's Library window, a short, curated list of
+ * ready-made effects. (With a page builder that has no Library window it keeps its own toolbar button and window.) Each card has a moving preview (plays on hover / focus, never by itself for visitors
  * who ask for less motion), its phone / less-motion / weight checks, links to its demo and docs, and "Add to page",
  * which appends the effect's section to the end of the page. Data comes from includes/effects-library.php.
  */
@@ -64,33 +64,34 @@
 			'</div></article>';
 	}
 
-	function open( builder ) {
+	function chipsHtml() {
 		var cats = DATA.cats || { all: 'All' };
 		var used = { all: 1 };
 		DATA.effects.forEach( function ( e ) { used[ e.cat ] = 1; } );
-		var chips = Object.keys( cats ).filter( function ( k ) { return used[ k ]; } ).map( function ( k, i ) {
+		return Object.keys( cats ).filter( function ( k ) { return used[ k ]; } ).map( function ( k, i ) {
 			return '<button type="button" class="upw-fxl__chip' + ( i ? '' : ' is-on' ) + '" data-cat="' + esc( k ) + '" aria-pressed="' + ( i ? 'false' : 'true' ) + '">' + esc( cats[ k ] ) + '</button>';
 		} ).join( '' );
+	}
 
+	/** The filters, the cards and the "added" message: the same in the Library tab and in the window. */
+	function bodyHtml() {
+		return '<nav class="upw-fxl__chips">' + chipsHtml() + '</nav>' +
+			'<div class="upw-fxl__grid">' + DATA.effects.map( card ).join( '' ) + '</div>' +
+			'<div class="upw-fxl__toast" role="status" aria-live="polite"></div>';
+	}
+
+	function open( builder ) {
 		var $ov = $(
 			'<div class="upw-fxl" role="dialog" aria-modal="true" aria-labelledby="upw-fxl-title">' +
 				'<div class="upw-fxl__panel">' +
 					'<header class="upw-fxl__head"><div><h2 id="upw-fxl-title">' + esc( T.title ) + '</h2><p>' + esc( T.intro ) + '</p></div>' +
 					'<button type="button" class="upw-fxl__close" aria-label="' + esc( T.close ) + '">&times;</button></header>' +
-					'<nav class="upw-fxl__chips">' + chips + '</nav>' +
-					'<div class="upw-fxl__grid">' + DATA.effects.map( card ).join( '' ) + '</div>' +
-					'<div class="upw-fxl__toast" role="status" aria-live="polite"></div>' +
+					bodyHtml() +
 				'</div>' +
 			'</div>'
 		).appendTo( document.body );
 		var lastFocus = document.activeElement;
-
-		DATA.effects.forEach( function ( e ) {
-			if ( ! available( builder, e ) ) {
-				$ov.find( '.upw-fxl__card[data-id="' + e.id + '"]' ).addClass( 'is-missing' )
-					.find( '.upw-fxl__add' ).prop( 'disabled', true ).attr( 'title', T.missing );
-			}
-		} );
+		bind( $ov, builder );
 
 		function close() {
 			$ov.find( 'video' ).each( function () { this.pause(); } );
@@ -102,14 +103,35 @@
 		$ov.on( 'click', function ( ev ) { if ( ev.target === $ov[ 0 ] ) { close(); } } );
 		$ov.find( '.upw-fxl__close' ).on( 'click', close ).trigger( 'focus' );
 		$( document ).on( 'keydown.upwfxl', function ( ev ) { if ( ev.key === 'Escape' ) { close(); } } );
+	}
+
+	/** Make the cards inside $ov work; returns a function that filters them by text. */
+	function bind( $ov, builder ) {
+		var cat = 'all', query = '';
+
+		DATA.effects.forEach( function ( e ) {
+			if ( ! available( builder, e ) ) {
+				$ov.find( '.upw-fxl__card[data-id="' + e.id + '"]' ).addClass( 'is-missing' )
+					.find( '.upw-fxl__add' ).prop( 'disabled', true ).attr( 'title', T.missing );
+			}
+		} );
+
+		function filter() {
+			var any = false;
+			$ov.find( '.upw-fxl__card' ).each( function () {
+				var text = $( this ).find( 'h3, .upw-fxl__body > p' ).text().toLowerCase();
+				this.hidden = ( cat !== 'all' && this.getAttribute( 'data-cat' ) !== cat ) || ( !! query && text.indexOf( query ) === -1 );
+				if ( ! this.hidden ) { any = true; }
+			} );
+			$ov.find( '.upw-fxl__none' ).remove();
+			if ( ! any ) { $( '<p class="upw-fxl__none"></p>' ).text( T.none ).appendTo( $ov.find( '.upw-fxl__grid' ) ); }
+		}
 
 		$ov.on( 'click', '.upw-fxl__chip', function () {
-			var c = $( this ).data( 'cat' );
+			cat = $( this ).data( 'cat' );
 			$ov.find( '.upw-fxl__chip' ).removeClass( 'is-on' ).attr( 'aria-pressed', 'false' );
 			$( this ).addClass( 'is-on' ).attr( 'aria-pressed', 'true' );
-			$ov.find( '.upw-fxl__card' ).each( function () {
-				this.hidden = c !== 'all' && this.getAttribute( 'data-cat' ) !== c;
-			} );
+			filter();
 		} );
 
 		// The preview plays only while the card is pointed at or focused, and never for visitors who ask for less motion.
@@ -135,10 +157,31 @@
 			clearTimeout( toastTimer );
 			toastTimer = setTimeout( function () { $ov.find( '.upw-fxl__toast' ).removeClass( 'is-on' ); }, 2600 );
 		} );
+
+		return function ( q ) { query = q; filter(); };
+	}
+
+	/** The page builder's Library window: one tab instead of a button of our own. */
+	function addTab( data ) {
+		var $pane, search;
+		return window.upwLibrary.add( data, {
+			id: 'effects',
+			label: T.tab,
+			order: 30,
+			hint: T.intro,
+			placeholder: T.search,
+			mount: function ( $el ) {
+				$pane = $( '<div class="upw-fxl__panel">' + bodyHtml() + '</div>' ).appendTo( $el );
+				search = bind( $pane, data.builder );
+			},
+			hide: function () { $pane.find( 'video' ).each( function () { this.pause(); } ); },
+			search: function ( q ) { search( q ); }
+		} );
 	}
 
 	$( document.body ).on( 'fw:option-type:builder:init', function ( ev, data ) {
 		if ( ! data || ! data.builder || data.builder.get( 'type' ) !== 'page-builder' || ! data.$headerTools ) { return; }
+		if ( window.upwLibrary && addTab( data ) ) { return; }
 		setTimeout( function () {
 			if ( data.$headerTools.find( '.upw-fxl-open' ).length ) { return; }
 			var $btn = $( '<a href="#" class="upw-fxl-open"><span class="dashicons dashicons-star-filled" aria-hidden="true"></span> ' + esc( T.button ) + '</a>' );
