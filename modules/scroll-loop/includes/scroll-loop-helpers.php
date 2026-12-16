@@ -53,7 +53,7 @@ function sc_get_scroll_loop_fields() {
 			'type'         => 'multi-picker',
 			// Popover multi-picker → label lives on the TOP level (picker label false).
 			'label'        => __( 'Infinite Scroll Loop', 'fw' ),
-			'desc'         => __( 'Loop a run of full-height Sections into a seamless, never-ending scroll — mark 2 or more in a row and the first re-appears seamlessly after the last. Applies to Sections only.', 'fw' ),
+			'desc'         => __( 'Loop a run of full-height bands (Flexbox or Section) into a seamless, never-ending scroll — mark 2 or more in a row and the first re-appears seamlessly after the last.', 'fw' ),
 			'help'         => __( 'Seamless Infinite Scroll (Lenis): smooth-scrolls the page and loops the marked sections forever, with optional section snapping. Add the Scroll Motion → Parallax effect to the media inside for the classic depth look. Front end only; ignored in the editor and for "reduce motion" visitors.', 'fw' ) . ( function_exists( 'upw_perf_note' ) ? ' ' . upw_perf_note() : '' ),
 			'popover'      => true,
 			'show_borders' => false,

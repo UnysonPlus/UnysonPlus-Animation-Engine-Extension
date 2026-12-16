@@ -242,7 +242,8 @@
 				if (box.querySelector(':scope > .fw-row') || !box.querySelector(':scope > .fw-flexbox')) { return null; }
 			}
 			var items = itemsIn(box);
-			while (items.length === 1 && isFlexbox(items[0]) && itemsIn(items[0]).length) { box = items[0]; items = itemsIn(box); }
+			// One wrapper at most, as the pre-script CSS does: a wrapper holding a single scene is that one scene, not its contents.
+			if (items.length === 1 && isFlexbox(items[0]) && itemsIn(items[0]).length) { box = items[0]; items = itemsIn(box); }
 			return { box: box, items: items };
 		};
 		window.upwBandOf = function (el) {
