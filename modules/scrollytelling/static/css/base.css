@@ -307,7 +307,7 @@ html.upw-fullbleed { overflow-x: clip; }
 	background: linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 62%, rgba(0,0,0,0.42) 100%);
 }
 .upw-story--has-backdrop .upw-story-scene { color: #fff; z-index: 2; }
-.upw-story--has-backdrop .upw-story-scene :where(h1, h2, h3, h4, h5, h6, p, span, li, a) { color: inherit; }
+.upw-story--has-backdrop .upw-story-scene :where(h1, h2, h3, h4, h5, h6, p, span, li, a:not(.btn)) { color: inherit; } /* a button keeps its preset's label colour */
 .upw-story--has-backdrop .upw-story-scene :where(h1, h2, h3, h4, h5, h6) { text-shadow: 0 1px 18px rgba(0,0,0,0.45); }
 .upw-story--has-backdrop .upw-story-scene :where(p, li) { text-shadow: 0 1px 10px rgba(0,0,0,0.5); }
 
@@ -325,6 +325,15 @@ html.upw-fullbleed { overflow-x: clip; }
 	.upw-story .upw-story-media { position: static; height: auto; }
 	.upw-story .upw-story-layers { height: auto; }
 	.upw-story .upw-story-layer { position: relative; opacity: 1; }
+	/* Media Panel only (never a Stage's scenes: a site can keep its Stage pinned on phones, where only the active
+	 * scene may show). Every picture stands in the stack, so each one shows whole: the per-style rules that hide a waiting picture
+	 * (faded, clipped, moved away, turned, blurred, masked by the blinds) must not leave an empty space here. */
+	.upw-story .upw-story-layer:not(.upw-story-scene) { left: 0 !important; opacity: 1 !important; transform: none !important; -webkit-clip-path: none !important; clip-path: none !important; filter: none !important; }
+	.upw-story[data-story-style="blinds"] .upw-story-layer:not(.upw-story-scene) { -webkit-mask-image: none !important; mask-image: none !important; }
+	.upw-story[data-story-style="liquid"].sc-liquid-on .upw-story-layer:not(.upw-story-scene) { opacity: 1 !important; }
+	.upw-story[data-story-style="liquid"]:not(.upw-story--stage) .sc-liquid-canvas { display: none; }
+	/* A frame sequence is one picture in many frames, not a stack of them: only the current frame. */
+	.upw-story[data-story-style="frame_sequence"] .upw-story-layer:not(.upw-story-scene):not(.is-active) { display: none; }
 	.upw-story .upw-story-step { min-height: 0; }
 	.upw-story-progress { display: none; }
 }
