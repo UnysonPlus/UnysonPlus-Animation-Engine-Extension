@@ -44,8 +44,12 @@
 		size(box);
 		if ('ResizeObserver' in window) {
 			new ResizeObserver(function (entries) {
-				size(entries && entries[0] ? entries[0].contentRect : null);
-			}).observe(host);
+				// The BORDER box, not contentRect: contentRect leaves the padding out, so a padded section (and a
+				// full-width Flexbox, whose side margins ARE padding) got a canvas smaller than itself.
+				var e = entries && entries[0], bb = e && e.borderBoxSize;
+				bb = bb && (bb[0] || bb);
+				size(bb && bb.inlineSize ? { width: bb.inlineSize, height: bb.blockSize } : null);
+			}).observe(host, { box: 'border-box' });
 		} else {
 			window.addEventListener('resize', function () { size(); }, { passive: true });
 		}
