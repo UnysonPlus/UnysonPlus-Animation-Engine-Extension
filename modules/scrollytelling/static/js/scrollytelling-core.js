@@ -88,7 +88,12 @@
 				ctx2d.drawImage(img, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
 			}
 			function load(i, cb) {
-				if (frames[i]) { if (frames[i].complete) { cb && cb(frames[i]); } return; }
+				if (frames[i]) {
+					var had = frames[i];
+					if (cb && had.complete) { cb(had); }
+					else if (cb) { had.addEventListener('load', function () { cb(had); }, { once: true }); } // asked for, still on its way
+					return;
+				}
 				var img = new Image();
 				img.decoding = 'async';
 				img.onload = function () { cb && cb(img); };
