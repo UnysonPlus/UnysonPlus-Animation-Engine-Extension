@@ -6095,7 +6095,9 @@
 		if ( col.classList.contains( 'fw-flexbox' ) ) {
 			// A Flexbox has no row of its own to end the pin: a box around it and the spacer does. One much taller
 			// than the screen holds more than the gallery's context, so the stage pin stays there.
-			if ( col.offsetHeight > ( window.innerHeight || 1 ) * 1.6 ) { return; }
+			// The gallery's own pin length does not count: it goes to the spacer.
+			var stage = el.querySelector( '.tdg__stage' ) || el;
+			if ( col.offsetHeight - el.offsetHeight + stage.offsetHeight > ( window.innerHeight || 1 ) * 1.6 ) { return; }
 			row = document.createElement( 'div' );
 			row.className = 'tdg-pin-box';
 			row.style.cssText = 'flex:0 0 auto;width:100%;';

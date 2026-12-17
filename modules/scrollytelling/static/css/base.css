@@ -316,7 +316,9 @@ html.upw-fullbleed { overflow-x: clip; }
 	.upw-story--stage { height: auto !important; }
 	.upw-story--stage .upw-story-stage { position: static; height: auto; overflow: visible; }
 	.upw-story--stage .upw-story-scene { position: relative; opacity: 1; pointer-events: auto; min-height: 70vh; }
-	.upw-story--stage .upw-story-backdrop { position: absolute; inset: 0; }
+	/* One screen tall and held in view while the scenes pass over it (stretched over the whole stack, a
+	 * picture was enlarged several times and only a blurred part of it showed). */
+	.upw-story--stage .upw-story-stage > .upw-story-backdrop { position: -webkit-sticky; position: sticky; inset: auto; top: 0; height: 100vh; height: 100lvh; margin-bottom: -100vh; margin-bottom: -100lvh; }
 }
 
 @media (max-width: 767px) {
