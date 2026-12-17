@@ -50,20 +50,25 @@
 		' gl_FragColor=vec4(o*al,al);}'
 	].join( '\n' );
 
-	function program( gl ) {
-		var p = gl.createProgram(), u = {};
+	/** Start compiling. Nothing here waits for the graphics driver; finish() does, once it is done. */
+	function build( gl ) {
+		var p = gl.createProgram();
 		[ [ gl.VERTEX_SHADER, VERT ], [ gl.FRAGMENT_SHADER, FRAG ] ].forEach( function ( s ) {
 			var o = gl.createShader( s[ 0 ] );
 			gl.shaderSource( o, s[ 1 ] );
 			gl.compileShader( o );
-			if ( ! gl.getShaderParameter( o, gl.COMPILE_STATUS ) && ! gl.isContextLost() && window.console ) {
-				console.warn( 'Shade Picker: ' + gl.getShaderInfoLog( o ) );
-			}
 			gl.attachShader( p, o );
 		} );
 		gl.bindAttribLocation( p, 0, 'a' );
 		gl.linkProgram( p );
-		if ( ! gl.getProgramParameter( p, gl.LINK_STATUS ) ) { return null; }
+		return p;
+	}
+	function finish( gl, p ) {
+		var u = {};
+		if ( ! gl.getProgramParameter( p, gl.LINK_STATUS ) ) {
+			if ( ! gl.isContextLost() && window.console ) { console.warn( 'Shade Picker: ' + gl.getProgramInfoLog( p ) ); }
+			return null;
+		}
 		for ( var i = 0, n = gl.getProgramParameter( p, gl.ACTIVE_UNIFORMS ); i < n; i++ ) {
 			var name = gl.getActiveUniform( p, i ).name;
 			u[ name.replace( '[0]', '' ) ] = gl.getUniformLocation( p, name );
@@ -81,7 +86,11 @@
 		root.appendChild( el );
 		var got = getComputedStyle( el ).color;
 		root.removeChild( el );
-		var x = document.createElement( 'canvas' ).getContext( '2d' );
+		// The browser nearly always answers "rgb(r, g, b)": read that as it is. Anything else goes through one shared canvas.
+		var m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec( got );
+		if ( m ) { return [ m[ 1 ] / 255, m[ 2 ] / 255, m[ 3 ] / 255 ]; }
+		var x = rgb.x || ( rgb.x = document.createElement( 'canvas' ).getContext( '2d', { willReadFrequently: true } ) );
+		x.clearRect( 0, 0, 1, 1 );
 		x.fillStyle = got;
 		x.fillRect( 0, 0, 1, 1 );
 		var d = x.getImageData( 0, 0, 1, 1 ).data;
@@ -117,46 +126,90 @@
 		} );
 	}
 
-	function pixels( img, w, h ) {
+	/**
+	 * The picture's own file. Decoding a large photo and shrinking it holds the page still for a moment; from its
+	 * file the browser does both in the background. Null where that is not possible (the old way is used then).
+	 */
+	function file( img ) {
+		if ( ! window.createImageBitmap || ! window.fetch ) { return Promise.resolve( null ); }
+		return fetch( img.currentSrc || img.src ).then( function ( r ) { return r.ok ? r.blob() : null; } ).catch( function () { return null; } );
+	}
+	/** How wide the file really is: a picture chosen from a srcset reports the width it is shown at. */
+	function fileWidth( img ) {
+		var w = 0;
+		( img.srcset || '' ).split( ',' ).forEach( function ( part ) {
+			var m = part.trim().match( /^(\S+)\s+(\d+)w$/ ), a;
+			if ( ! m ) { return; }
+			a = document.createElement( 'a' );
+			a.href = m[ 1 ];
+			if ( a.href === img.currentSrc ) { w = +m[ 2 ]; }
+		} );
+		return w || img.naturalWidth;
+	}
+	/** One photo or mask, with its file. */
+	function part( img ) {
+		return img ? file( img ).then( function ( blob ) { return { img: img, blob: blob, w: fileWidth( img ) }; } ) : Promise.resolve( null );
+	}
+	/** The picture `width` wide (0 = as it is), made off the page's thread; null where it cannot be. */
+	function bitmap( pic, width ) {
+		if ( ! pic.blob ) { return Promise.resolve( null ); }
+		var o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+		if ( width ) { o.resizeWidth = width; o.resizeQuality = 'high'; }
+		try {
+			return createImageBitmap( pic.blob, o ).catch( function () { return null; } );
+		} catch ( e ) { return Promise.resolve( null ); }
+	}
+
+	function pixels( src, w, h ) {
 		var c = document.createElement( 'canvas' );
 		c.width = w;
 		c.height = h;
 		var x = c.getContext( '2d', { willReadFrequently: true } );
-		x.drawImage( img, 0, 0, w, h );
+		x.drawImage( src, 0, 0, w, h );
 		return x.getImageData( 0, 0, w, h ).data; // throws for a picture from another site
 	}
 
 	/** What colour do the product and the backdrop have in this photo? */
-	function measure( img, mask ) {
-		var w = 360, h = Math.max( 1, Math.round( w * img.naturalHeight / img.naturalWidth ) );
-		var p = pixels( img, w, h ), out = { alpha: 0, edge: [ 0, 0, 0 ] }, prod = [], back = [], i, n = w * h;
-		var m = mask ? pixels( mask, w, h ) : null;
-		for ( i = 0; m && i < n; i++ ) { if ( m[ i * 4 + 3 ] < 128 ) { out.alpha = 1; break; } }
-		for ( i = 0; i < n; i++ ) {
-			var j = i * 4, keep = 0, pr = 0;
-			if ( m ) {
-				pr = out.alpha ? m[ j + 3 ] : m[ j + 1 ];
-				keep = out.alpha ? 0 : Math.min( Math.max( 0, m[ j ] - m[ j + 2 ] ), 255 - m[ j + 1 ] );
+	function measure( pic, mask ) {
+		var img = pic.img, w = 360, h = Math.min( 2900, Math.max( 1, Math.round( w * img.naturalHeight / img.naturalWidth ) ) );
+		return Promise.all( [ bitmap( pic, w ), mask ? bitmap( mask, w ) : null ] ).then( function ( small ) {
+			var p = pixels( small[ 0 ] || img, w, h ), out = { alpha: 0, edge: [ 0, 0, 0 ] }, prod = [], back = [], low = [], i, n = w * h;
+			var m = mask ? pixels( small[ 1 ] || mask.img, w, h ) : null;
+			small.forEach( function ( b ) { if ( b && b.close ) { b.close(); } } );
+			for ( i = 0; m && i < n; i++ ) { if ( m[ i * 4 + 3 ] < 128 ) { out.alpha = 1; break; } }
+			for ( i = 0; i < n; i++ ) {
+				var j = i * 4, keep = 0, pr = 0;
+				if ( m ) {
+					pr = out.alpha ? m[ j + 3 ] : m[ j + 1 ];
+					keep = out.alpha ? 0 : Math.min( Math.max( 0, m[ j ] - m[ j + 2 ] ), 255 - m[ j + 1 ] );
+				}
+				if ( pr > 230 ) { prod.push( i ); } else if ( pr < 12 && keep < 12 ) {
+					back.push( i );
+					if ( i >= n - w * 4 ) { low.push( i ); }
+				}
 			}
-			var c = [ p[ j ] / 255, p[ j + 1 ] / 255, p[ j + 2 ] / 255 ];
-			c.l = .299 * c[ 0 ] + .587 * c[ 1 ] + .114 * c[ 2 ];
-			if ( pr > 230 ) { prod.push( c ); } else if ( pr < 12 && keep < 12 ) {
-				back.push( c );
-				if ( i >= n - w * 4 ) { ( out.low = out.low || [] ).push( c ); }
+			// The lit middle of the area: not its shadows, not its shine. Sorted by brightness as plain numbers
+			// (brightness in the high part, the pixel in the low part), which is many times faster than sorting objects.
+			function typical( list, a, b ) {
+				if ( ! list.length ) { return null; }
+				var keys = new Float64Array( list.length ), k, q, s = [ 0, 0, 0 ], count = 0;
+				for ( k = 0; k < list.length; k++ ) {
+					q = list[ k ] * 4;
+					keys[ k ] = Math.round( ( .299 * p[ q ] + .587 * p[ q + 1 ] + .114 * p[ q + 2 ] ) * 256 ) * 1048576 + list[ k ];
+				}
+				keys.sort();
+				for ( k = Math.floor( list.length * a ); k < Math.max( 1, Math.ceil( list.length * b ) ) && k < list.length; k++ ) {
+					q = ( keys[ k ] % 1048576 ) * 4;
+					s[ 0 ] += p[ q ]; s[ 1 ] += p[ q + 1 ]; s[ 2 ] += p[ q + 2 ];
+					count++;
+				}
+				return s.map( function ( v ) { return v / 255 / count; } );
 			}
-		}
-		// The lit middle of the area: not its shadows, not its shine.
-		function typical( list, a, b ) {
-			if ( ! list || ! list.length ) { return null; }
-			list.sort( function ( x, y ) { return x.l - y.l; } );
-			var cut = list.slice( Math.floor( list.length * a ), Math.max( 1, Math.ceil( list.length * b ) ) ), s = [ 0, 0, 0 ];
-			cut.forEach( function ( c ) { s[ 0 ] += c[ 0 ]; s[ 1 ] += c[ 1 ]; s[ 2 ] += c[ 2 ]; } );
-			return s.map( function ( v ) { return v / cut.length; } );
-		}
-		out.prod = typical( prod, .55, .9 ) || [ .5, .5, .5 ];
-		out.back = typical( back, .5, .9 ) || [ .5, .5, .5 ];
-		out.edge = typical( out.low, 0, 1 ) || out.back;
-		return out;
+			out.prod = typical( prod, .55, .9 ) || [ .5, .5, .5 ];
+			out.back = typical( back, .5, .9 ) || [ .5, .5, .5 ];
+			out.edge = typical( low, 0, 1 ) || out.back;
+			return out;
+		} );
 	}
 
 	function start( root ) {
@@ -170,19 +223,33 @@
 		var cards = $$( '.sc-shade__card' ), picks = $$( '.sc-shade__spot, .sc-shade__swatch' ), swatches = $$( '.sc-shade__swatch' );
 		var calm = window.upwReduceMotion ? window.upwReduceMotion() : matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 		var tall = matchMedia( '(max-aspect-ratio: 1/1)' ), narrow = matchMedia( '(max-aspect-ratio: 8/5)' );
-		var off = [];
+		var off = [], dead = false;
 
 		function plain() {
 			root.classList.remove( 'is-live', 'is-turning', 'is-second', 'is-tinted' );
 			root.classList.add( 'is-plain' );
+			dead = true;
 			off.forEach( function ( f ) { f(); } );
 		}
 
 		// A fresh canvas each time: a lost one never gives its context back.
 		var canvas = $( '.sc-shade__canvas' ), gl = null;
 		try { gl = canvas.getContext( 'webgl', { antialias: false, alpha: true, premultipliedAlpha: true } ); } catch ( e ) {}
-		var prog = gl && cfg.mask ? program( gl ) : null;
-		if ( ! prog ) { plain(); return; }
+		if ( ! gl || ! cfg.mask ) { plain(); return; }
+		// The shader compiles in the background where the browser can do that: asking whether it is done would make
+		// the page wait for the graphics driver. The plain photo shows until it is.
+		var built = build( gl ), par = gl.getExtension( 'KHR_parallel_shader_compile' );
+		var go = function () {
+			var prog = finish( gl, built );
+			if ( prog ) { begin( prog ); } else { plain(); }
+		};
+		if ( ! par ) { go(); return; }
+		( function wait() {
+			if ( gl.isContextLost() ) { plain(); return; }
+			if ( gl.getProgramParameter( built, par.COMPLETION_STATUS_KHR ) ) { go(); } else { requestAnimationFrame( wait ); }
+		}() );
+
+		function begin( prog ) {
 		var u = prog.u, maxTex = Math.min( 4096, gl.getParameter( gl.MAX_TEXTURE_SIZE ) );
 
 		var shades = cfg.shades.map( function ( s ) {
@@ -220,40 +287,55 @@
 		var info = { sp: [ .5, .5, .5, .5, .5, .5 ], sb: [ .5, .5, .5, .5, .5, .5 ], edge: [ .5, .5, .5 ], alp: [ 0, 0 ] };
 
 		/** Send a picture to the card no larger than it is shown: a big photo squeezed by the card alone shimmers. */
-		function put( unit, img, width ) {
-			var w = Math.min( img.naturalWidth, width, maxTex ), src = img;
-			if ( w < img.naturalWidth * .9 ) {
-				src = document.createElement( 'canvas' );
-				src.width = w;
-				src.height = Math.round( w * img.naturalHeight / img.naturalWidth );
-				var x = src.getContext( '2d' );
-				x.imageSmoothingQuality = 'high';
-				x.drawImage( img, 0, 0, src.width, src.height );
-			}
-			gl.activeTexture( gl.TEXTURE0 + unit );
-			gl.texImage2D( gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src );
-		}
-		function upload() {
-			var need = Math.ceil( fit[ 2 ] * dpr / 256 ) * 256;
-			pics.forEach( function ( p, i ) {
-				if ( p && need > have[ i ] ) {
-					put( i * 2, p.img, need );
-					if ( p.mask ) { put( i * 2 + 1, p.mask, need ); }
-					have[ i ] = need;
+		function put( unit, pic, width ) {
+			var w = Math.min( pic.w, width, maxTex ), less = w < pic.w * .9;
+			return bitmap( pic, less ? w : 0 ).then( function ( src ) {
+				if ( ! src ) {
+					src = pic.img;
+					w = Math.min( src.naturalWidth, width, maxTex );
+					if ( w < src.naturalWidth * .9 ) {
+						src = document.createElement( 'canvas' );
+						src.width = w;
+						src.height = Math.round( w * pic.img.naturalHeight / pic.img.naturalWidth );
+						var x = src.getContext( '2d' );
+						x.imageSmoothingQuality = 'high';
+						x.drawImage( pic.img, 0, 0, src.width, src.height );
+					}
 				}
+				gl.activeTexture( gl.TEXTURE0 + unit );
+				gl.texImage2D( gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src );
+				if ( src.close ) { src.close(); }
 			} );
 		}
+		/** The card keeps the pictures it has until the larger ones are ready. */
+		function upload() {
+			var need = Math.ceil( fit[ 2 ] * dpr / 256 ) * 256, jobs = [];
+			pics.forEach( function ( p, i ) {
+				if ( p && need > have[ i ] ) {
+					have[ i ] = need;
+					jobs.push( put( i * 2, p.img, need ) );
+					if ( p.mask ) { jobs.push( put( i * 2 + 1, p.mask, need ) ); }
+				}
+			} );
+			return Promise.all( jobs );
+		}
 		function learn( i, p ) {
-			var m = measure( p.img, p.mask ), at = i * 3;
-			( rgb( cfg.src, root ) || m.prod ).forEach( function ( v, k ) { info.sp[ at + k ] = v; } );
-			( rgb( cfg.srcBg, root ) || m.back ).forEach( function ( v, k ) { info.sb[ at + k ] = v; } );
-			info.alp[ i ] = m.alpha;
-			if ( ! i ) {
-				info.edge = m.edge;
-				// The swatch of "the photo's own colour".
-				swatches.forEach( function ( b, k ) { if ( ! shades[ k ].color ) { b.style.setProperty( '--c', css( m.prod ) ); } } );
-			}
-			pics[ i ] = p;
+			return measure( p.img, p.mask ).then( function ( m ) {
+				var at = i * 3;
+				( rgb( cfg.src, root ) || m.prod ).forEach( function ( v, k ) { info.sp[ at + k ] = v; } );
+				( rgb( cfg.srcBg, root ) || m.back ).forEach( function ( v, k ) { info.sb[ at + k ] = v; } );
+				info.alp[ i ] = m.alpha;
+				if ( ! i ) {
+					info.edge = m.edge;
+					// The swatch of "the photo's own colour".
+					swatches.forEach( function ( b, k ) { if ( ! shades[ k ].color ) { b.style.setProperty( '--c', css( m.prod ) ); } } );
+				}
+				pics[ i ] = p;
+			} );
+		}
+		/** Both pictures of one view, with their files. */
+		function pair( r ) {
+			return Promise.all( [ part( r[ 0 ] ), part( r[ 1 ] ) ] ).then( function ( q ) { return { img: q[ 0 ], mask: q[ 1 ] }; } );
 		}
 
 		function wide() {
@@ -286,7 +368,7 @@
 			if ( spots ) {
 				[ 'left', 'top', 'width', 'height' ].forEach( function ( k, i ) { spots.style[ k ] = fit[ i ] + 'px'; } );
 			}
-			if ( live ) { upload(); words( false ); kick(); }
+			if ( live ) { words( false ); kick(); upload().then( kick ); }
 		}
 
 		function words( speak ) {
@@ -414,10 +496,9 @@
 		/* The second photo. */
 		function getTwo() {
 			if ( ! two ) {
-				two = Promise.all( [ load( cfg.image2, cfg.set2, photo.sizes || '100vw' ), cfg.mask2 ? load( cfg.mask2 ) : null ] ).then( function ( r ) {
-					learn( 1, { img: r[ 0 ], mask: r[ 1 ] } );
-					upload();
-				} );
+				two = Promise.all( [ load( cfg.image2, cfg.set2, photo.sizes || '100vw' ), cfg.mask2 ? load( cfg.mask2 ) : null ] ).then( pair ).then( function ( p ) {
+					return learn( 1, p );
+				} ).then( upload );
 			}
 			return two;
 		}
@@ -509,13 +590,17 @@
 			photo.addEventListener( 'load', function () { ok( photo ); }, { once: true } );
 			photo.addEventListener( 'error', no, { once: true } );
 		} );
-		Promise.all( [ ready, load( cfg.mask ) ] ).then( function ( r ) {
-			learn( 0, { img: r[ 0 ], mask: r[ 1 ] } );
+		Promise.all( [ ready, load( cfg.mask ) ] ).then( pair ).then( function ( p ) {
+			return learn( 0, p );
+		} ).then( function () {
+			if ( dead ) { return null; }
 			wide();
 			on( window, 'resize', wide );
 			size();
+			return upload();
+		} ).then( function ( sent ) {
+			if ( dead || ! sent ) { return; }
 			live = true;
-			upload();
 			words( false );
 			frame( performance.now() );
 			root.classList.add( 'is-live' );
@@ -536,6 +621,7 @@
 			if ( window.console ) { console.warn( 'Shade Picker: the photo or its mask could not be used.', e ); }
 			plain();
 		} );
+		}
 	}
 
 	function init( scope ) {
