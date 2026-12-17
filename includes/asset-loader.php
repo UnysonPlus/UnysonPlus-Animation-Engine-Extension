@@ -181,7 +181,8 @@ add_filter( 'fw:ext:asset-optimizer:css_exclude_handles', function ( $excluded, 
 	if ( empty( $r['modules'] ) || ! is_array( $known ) ) {
 		return $excluded;
 	}
-	$prefixes = array();
+	// 'upw-anim-css-': the one file per page that the footer pass below folds every module's CSS into.
+	$prefixes = array( 'upw-anim-css-' );
 	foreach ( $r['modules'] as $m ) {
 		if ( ! empty( $m['handle'] ) ) {
 			$prefixes[] = $m['handle'] . '-';
@@ -201,10 +202,11 @@ add_filter( 'fw:ext:asset-optimizer:css_exclude_handles', function ( $excluded, 
 /**
  * The single footer pass: enqueue exactly the used styles' partials for every
  * module. When the asset-optimizer is active AND combining is enabled (honoring
- * its master switches / logged-out-only / URL exclusions), each module's used
- * partials are folded into ONE combined CSS + ONE combined JS (cache-keyed by the
- * used-style set, so pages with different styles still get correct files, and only
- * the page's used styles are ever included). Otherwise the partials load
+ * its master switches / logged-out-only / URL exclusions), the used CSS partials
+ * of ALL modules are folded into ONE combined CSS for the page, and each module's
+ * used JS partials into ONE combined JS (cache-keyed by the set of files, so pages
+ * with different styles still get correct files, and only the page's used styles
+ * are ever included). Otherwise the partials load
  * individually, exactly as before. Load order, the inline cfg and the shared rAF
  * dependency are preserved either way.
  */
@@ -219,6 +221,11 @@ add_action( 'wp_footer', function () {
 	$can_combine = $ao && method_exists( $ao, 'is_combine_enabled' ) && method_exists( $ao, 'combine_files' );
 	$combine_css = $can_combine && $ao->is_combine_enabled( 'css' );
 	$combine_js  = $can_combine && $ao->is_combine_enabled( 'js' );
+
+	// Every used module's CSS, in module order. Folded into ONE file for the page after the loop: a file per
+	// module meant a page with three modules asked for three small stylesheets, each a request the browser
+	// waits for, and a module with a single file was never folded at all.
+	$page_css = array();
 
 	foreach ( $r['used'] as $module => $styles_map ) {
 		if ( empty( $r['modules'][ $module ] ) ) {
@@ -246,13 +253,7 @@ add_action( 'wp_footer', function () {
 			}
 		}
 
-		if ( $combine_css && count( $css_files ) >= 2 && ( $url = $ao->combine_files( $css_files, 'css' ) ) ) {
-			wp_enqueue_style( $h . '-combined', $url, array(), null );
-		} else {
-			foreach ( $css_files as $f ) {
-				wp_enqueue_style( $f['handle'], $f['src'], array(), $f['ver'] );
-			}
-		}
+		$page_css = array_merge( $page_css, $css_files );
 
 		/* ---- JS: only styles that actually ship a JS partial ---- */
 		$js_used = array_values( array_intersect( $styles, (array) $m['js_styles'] ) );
@@ -374,6 +375,15 @@ add_action( 'wp_footer', function () {
 					wp_add_inline_script( $cfg_handle, $cfg, 'before' );
 				}
 			}
+		}
+	}
+
+	/* ---- CSS: one file for the page (cache-keyed by the set of files), else each file on its own ---- */
+	if ( $combine_css && count( $page_css ) >= 2 && ( $url = $ao->combine_files( $page_css, 'css' ) ) ) {
+		wp_enqueue_style( 'upw-anim-css-combined', $url, array(), null );
+	} else {
+		foreach ( $page_css as $f ) {
+			wp_enqueue_style( $f['handle'], $f['src'], array(), $f['ver'] );
 		}
 	}
 }, 5 );

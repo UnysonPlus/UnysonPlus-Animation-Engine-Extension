@@ -1,0 +1,23 @@
+/* Scroll Line and Line Stop. scroll-line.js puts one SVG over the content and draws the line in it;
+   a stop only keeps the space. Its own still drawing shows without the script or without a Scroll Line. */
+.sc-sline { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sc-sline__label { display: none; }
+.sc-sline.is-edit { position: relative; width: auto; height: auto; }
+.sc-sline.is-edit .sc-sline__label { display: block; padding: .5rem .75rem; font-size: 13px; text-align: center; color: #6b7785; border: 1px dashed #c3ccd6; border-radius: 6px; }
+
+.sc-sline__svg { position: absolute; left: 0; top: 0; z-index: 3; max-width: none; overflow: hidden; pointer-events: none; }
+.sc-sline__svg path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+.sc-lstop { display: flex; width: 100%; }
+.sc-lstop--center { justify-content: center; }
+.sc-lstop--right { justify-content: flex-end; }
+.sc-lstop__art { display: block; flex: none; width: min(100%, var(--ls-size, 100%)); height: auto; overflow: visible; visibility: hidden; }
+.sc-lstop__art path { fill: none; stroke: var(--sl-color, var(--color-primary, currentColor)); stroke-width: 6px; stroke-linecap: round; stroke-linejoin: round; }
+.sc-lstop--line .sc-lstop__art { height: 12px; }
+.sc-lstop--pulse .sc-lstop__art { height: clamp(56px, 10vw, 140px); }
+.sc-lstop--away { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sc-lstop.is-still .sc-lstop__art { visibility: visible; }
+.sc-lstop__empty { padding: 1.5rem; text-align: center; color: #888; border: 1px dashed #ccd; border-radius: 8px; }
+@media (max-width: 767px) {
+	.sc-lstop--shape .sc-lstop__art, .sc-lstop--custom .sc-lstop__art { width: var(--ls-phone, 80%); }
+}

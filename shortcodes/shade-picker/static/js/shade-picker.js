@@ -368,7 +368,12 @@
 			if ( spots ) {
 				[ 'left', 'top', 'width', 'height' ].forEach( function ( k, i ) { spots.style[ k ] = fit[ i ] + 'px'; } );
 			}
-			if ( live ) { words( false ); kick(); upload().then( kick ); }
+			if ( live ) {
+				words( false );
+				frame( performance.now() ); // setting the size empties the canvas: draw now, or the bare photo shows until the next frame
+				kick();
+				upload().then( kick );
+			}
 		}
 
 		function words( speak ) {

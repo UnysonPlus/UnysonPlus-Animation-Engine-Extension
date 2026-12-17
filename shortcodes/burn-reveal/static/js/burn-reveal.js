@@ -109,6 +109,20 @@
 		var gl = canvas && canvas.getContext( 'webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' } );
 		// No fire: say so, and the stylesheet gives the plain stack its own height back.
 		if ( ! gl ) { root.classList.add( 'is-plain' ); return; }
+		// No graphics chip: the processor does the drawing. WebGL 2 can tell when a piece of it is done without making the
+		// page wait for it, so use that where there is one.
+		var info = gl.getExtension( 'WEBGL_debug_renderer_info' );
+		var soft = /swiftshader|llvmpipe|software|basic render/i.test( info ? String( gl.getParameter( info.UNMASKED_RENDERER_WEBGL ) ) : '' );
+		if ( soft ) {
+			var fresh = canvas.cloneNode( false ), gl2 = fresh.getContext( 'webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true } );
+			if ( gl2 ) {
+				var lose = gl.getExtension( 'WEBGL_lose_context' );
+				if ( lose ) { lose.loseContext(); }
+				canvas.parentNode.replaceChild( fresh, canvas );
+				canvas = fresh;
+				gl = gl2;
+			}
+		}
 		// The fire's shader is large and a graphics driver can take seconds to compile it. Asking whether it is done
 		// would make the page wait for it, frozen, so where the browser can compile in the background it is left to,
 		// and the fire starts when it is ready. Until then the element holds its place (see the stylesheet).
@@ -118,7 +132,7 @@
 			var fire = finish( gl, pf ), heat = finish( gl, ph );
 			if ( ! fire || ! heat ) { root.classList.add( 'is-plain' ); return; }
 			// A long wait showed the first scene plain all that time: the fire then takes over as it is, with no burn-in from black.
-			live( root, canvas, gl, fire, heat, performance.now() - began < 600 );
+			live( root, canvas, gl, fire, heat, performance.now() - began < 600, soft );
 		};
 		if ( ! par ) { ready(); return; }
 		( function wait() {
@@ -128,7 +142,7 @@
 		}() );
 	}
 
-	function live( root, canvas, gl, fire, heat, quick ) {
+	function live( root, canvas, gl, fire, heat, quick, soft ) {
 
 		var scenes = [].map.call( root.querySelectorAll( '.sc-burn__scene' ), function ( el ) {
 			return { el: el, img: el.querySelector( '.sc-burn__photo' ), title: el.querySelector( '.sc-burn__title' ), kind: el.querySelector( '.sc-burn__photo' ) ? 0 : 1, w: 1, h: 1 };
@@ -139,7 +153,8 @@
 		var col = rgb( getComputedStyle( root ).getPropertyValue( '--burn-color' ).trim() || '#ff5b1f' );
 		// Read the heading colours before the live styles hide them.
 		scenes.forEach( function ( s ) { s.ink = s.title ? getComputedStyle( s.title ).color : '#fff'; } );
-		root.classList.add( 'is-live' );
+		// Without a graphics chip the plain first scene stays until the first picture of the fire is complete.
+		if ( ! soft ) { root.classList.add( 'is-live' ); }
 
 		var quad = gl.createBuffer();
 		gl.bindBuffer( gl.ARRAY_BUFFER, quad );
@@ -194,13 +209,64 @@
 		// instead of a page that stutters. It starts at the smallest size and grows once frames arrive on time:
 		// starting at full size would freeze a slow device for the very frames that find out it is slow.
 		var quality = 1, small = true, full = 1, step = 0, gaps = [], skip = 2, late = 0, FLOOR = .5;
-		var info = gl.getExtension( 'WEBGL_debug_renderer_info' );
-		var soft = /swiftshader|llvmpipe|software|basic render/i.test( info ? String( gl.getParameter( info.UNMASKED_RENDERER_WEBGL ) ) : '' );
-		// No graphics chip: every frame is drawn by the processor and holds the page up while it is. So the fire is
-		// drawn only when something changes (the scroll position, the pointer, a photo arriving), at one canvas pixel
-		// per page pixel, and stands still in between. It does not burn in on load.
-		var lastPos = -1, drawn = false;
-		if ( soft ) { step = 2; small = false; }
+		// No graphics chip: the processor draws the fire, and the page waits while it does. So it is drawn only when
+		// something changes (the scroll position, the pointer, a photo arriving), at one canvas pixel per page pixel, and
+		// stands still in between. It does not burn in on load. One picture takes a processor up to a second, which would
+		// freeze the page: it is drawn in strips, each a short task of its own, and shown when it is complete.
+		// It is shown on a plain canvas, too: in this mode Chrome can show a WebGL canvas cut short, by the height of a
+		// header lying over it, while its pixels are complete.
+		var lastPos = -1, drawn = false, plain = null, back = null, job = 0, busy = false;
+		if ( soft ) {
+			step = 2; small = false;
+			back = document.createElement( 'canvas' );
+			plain = document.createElement( 'canvas' );
+			plain.className = canvas.className;
+			plain.setAttribute( 'aria-hidden', 'true' );
+			canvas.parentNode.insertBefore( plain, canvas.nextSibling );
+			canvas.style.visibility = 'hidden';
+		}
+
+		/** Call next once what was asked for so far is drawn: at once where only waiting for it can tell (WebGL 1). */
+		function when( next ) {
+			if ( ! gl.fenceSync ) { next(); return; }
+			var sign = gl.fenceSync( gl.SYNC_GPU_COMMANDS_COMPLETE, 0 ), since = performance.now();
+			gl.flush();
+			( function look() {
+				if ( gl.isContextLost() ) { busy = false; return; }
+				if ( gl.getSyncParameter( sign, gl.SYNC_STATUS ) === gl.SIGNALED || performance.now() - since > 5000 ) { gl.deleteSync( sign ); next(); return; }
+				setTimeout( look, 4 );
+			}() );
+		}
+
+		/** Draw the picture that is set up now, strip by strip, then show it and call done. */
+		function strips( done ) {
+			var mine = ++job, w = canvas.width, h = canvas.height, y = 0, rows = 16, to;
+			busy = true;
+			if ( back.width !== w || back.height !== h ) { back.width = w; back.height = h; }
+			to = back.getContext( '2d' );
+			gl.enable( gl.SCISSOR_TEST );
+			function piece() {
+				if ( mine !== job ) { return; } // the size changed meanwhile: this picture is of no use
+				if ( gl.isContextLost() ) { busy = false; return; }
+				var t = performance.now(), n = Math.min( rows, h - y );
+				gl.scissor( 0, h - y - n, w, n );
+				gl.drawArrays( gl.TRIANGLES, 0, 3 );
+				when( function () {
+					if ( mine !== job ) { return; }
+					to.drawImage( canvas, 0, y, w, n, 0, y, w, n );
+					y += n;
+					rows = Math.max( 4, Math.min( 160, Math.round( rows * Math.max( .4, Math.min( 2, 22 / Math.max( 1, performance.now() - t ) ) ) ) ) );
+					if ( y < h ) { setTimeout( piece, 0 ); return; }
+					gl.disable( gl.SCISSOR_TEST );
+					if ( plain.width !== w || plain.height !== h ) { plain.width = w; plain.height = h; }
+					plain.getContext( '2d' ).drawImage( back, 0, 0 );
+					busy = false;
+					root.classList.add( 'is-live' );
+					done();
+				} );
+			}
+			piece();
+		}
 
 		/** Watch how far apart frames arrive, and settle on a size. gap: milliseconds since the last frame. */
 		function pace( gap ) {
@@ -266,6 +332,7 @@
 			canvas.height = Math.max( 1, Math.round( H * dpr ) );
 			// Each heading is drawn again when its scene is next on screen.
 			scenes.forEach( function ( s ) { s.stale = true; } );
+			if ( busy ) { job++; busy = false; drawn = false; gl.disable( gl.SCISSOR_TEST ); }
 		}
 		size();
 		if ( document.fonts && document.fonts.ready ) { document.fonts.ready.then( size ); }
@@ -324,10 +391,18 @@
 			var prog = Math.max( 0, Math.min( 1, ( f - .22 ) / .7 ) );
 			var A = scenes[ i ], B = scenes[ Math.min( i + 1, last1 ) ], kindA = A.kind, seed = i;
 			if ( soft ) {
+				if ( busy ) { return; }
 				// The pointer's heat needs about two seconds of frames to cool again.
 				var change = ! drawn || pos !== lastPos || ( moved && now - moved < 2200 ) || A.upload || A.stale || B.upload || B.stale;
-				lastPos = pos;
 				if ( ! change ) { return; }
+				// Photos and headings go over one a frame, before the picture that needs them.
+				var due = [ A, B ].filter( function ( s ) { return s.upload || s.stale; } )[ 0 ];
+				if ( due ) {
+					drawn = false;
+					if ( due.upload ) { due.upload(); } else { drawText( due ); }
+					return;
+				}
+				lastPos = pos;
 				drawn = true;
 			}
 
@@ -338,10 +413,12 @@
 
 			var on = intro && lit < .55 ? -1 : ( ! intro && f > .5 && prog > .42 ? Math.min( i + 1, last1 ) : i );
 			if ( ! intro && prog > .12 && prog < .8 ) { on = -1; }
-			if ( on !== shown ) {
+			var show = function () {
+				if ( on === shown ) { return; }
 				shown = on;
 				scenes.forEach( function ( s, k ) { s.el.classList.toggle( 'is-on', k === on ); } );
-			}
+			};
+			if ( ! soft ) { show(); } // else with the picture it belongs to
 
 			// Pointer heat. Until someone moves, an idle flame wanders by itself.
 			var still = now - moved, to = still < 180 ? mouse : null, seg = [ -9, -9, -9, -9 ], add = 0;
@@ -394,7 +471,7 @@
 			gl.uniform1f( u.embers, root.getAttribute( 'data-embers' ) === '1' ? 1 : 0 );
 			gl.uniform1f( u.glow, A.kind === 1 || ( prog > 0 && prog < 1 ) ? 1 : .25 );
 			gl.uniform3f( u.col, col[ 0 ], col[ 1 ], col[ 2 ] );
-			gl.drawArrays( gl.TRIANGLES, 0, 3 );
+			if ( soft ) { strips( show ); } else { gl.drawArrays( gl.TRIANGLES, 0, 3 ); }
 		}
 		function go() {
 			if ( seen && ! running && ! document.hidden ) {

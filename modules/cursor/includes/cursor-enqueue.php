@@ -17,6 +17,10 @@ add_action( 'wp_enqueue_scripts', function () {
 	if ( is_admin() || upw_cursor_setting( 'enable', 'no' ) !== 'yes' ) {
 		return;
 	}
+	// The Live Editor's own window only holds the toolbar; the page inside it brings its cursor along.
+	if ( ! empty( $_GET['fw-live-editor'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return;
+	}
 	// Style is a multi-picker: { shape: 'dot_ring', dot_ring: {trail}, glyph: {glyph_char}, … }.
 	$style_mp = upw_cursor_setting( 'style', array() );
 	$style    = ( is_array( $style_mp ) && ! empty( $style_mp['shape'] ) ) ? (string) $style_mp['shape'] : 'dot_ring';
