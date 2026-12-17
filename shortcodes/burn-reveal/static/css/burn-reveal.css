@@ -12,6 +12,16 @@
 .sc-burn__fuse { display: none; }
 .sc-burn__empty { padding: 2rem; text-align: center; border: 1px dashed currentColor; opacity: .6; }
 
+/* Before the script has run: already hold the space the fire will take, so the page does not jump when it starts.
+   .is-plain (no WebGL) gives the stack its own height back; without scripting or with reduced motion this never applies. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+	.sc-burn:not(.is-plain):not(.is-live) .sc-burn__stage { position: relative; height: 100vh; height: 100svh; overflow: hidden; }
+	.sc-burn--scroll:not(.is-plain):not(.is-live) { height: calc(100vh + var(--burn-n) * var(--burn-len) * 1vh); }
+	.sc-burn--scroll:not(.is-plain):not(.is-live) .sc-burn__stage { position: sticky; top: 0; }
+	.sc-burn:not(.is-plain):not(.is-live) .sc-burn__scene { position: absolute; inset: 0; min-height: 0; }
+	.sc-burn:not(.is-plain):not(.is-live) .sc-burn__scene ~ .sc-burn__scene { visibility: hidden; }
+}
+
 .sc-burn.is-live .sc-burn__stage { position: relative; height: 100vh; height: 100svh; overflow: hidden; }
 .sc-burn--scroll.is-live { height: calc(100vh + var(--burn-n) * var(--burn-len) * 1vh); }
 .sc-burn--scroll.is-live .sc-burn__stage { position: sticky; top: 0; }

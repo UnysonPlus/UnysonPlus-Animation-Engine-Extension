@@ -65,20 +65,25 @@
 		'gl_FragColor=vec4(c,1.);}'
 	].join( '\n' );
 
-	function program( gl, frag ) {
+	/** Start compiling a program. Nothing here waits for the graphics driver: finish() does, once it is done. */
+	function build( gl, frag ) {
 		var p = gl.createProgram();
 		[ [ gl.VERTEX_SHADER, VERT ], [ gl.FRAGMENT_SHADER, frag ] ].forEach( function ( s ) {
 			var o = gl.createShader( s[ 0 ] );
 			gl.shaderSource( o, s[ 1 ] );
 			gl.compileShader( o );
-			if ( ! gl.getShaderParameter( o, gl.COMPILE_STATUS ) && ! gl.isContextLost() ) {
-				window.console && console.warn( 'Burn Reveal: ' + gl.getShaderInfoLog( o ) );
-			}
 			gl.attachShader( p, o );
 		} );
 		gl.bindAttribLocation( p, 0, 'a' );
 		gl.linkProgram( p );
-		if ( ! gl.getProgramParameter( p, gl.LINK_STATUS ) ) { return null; }
+		return p;
+	}
+
+	function finish( gl, p ) {
+		if ( ! gl.getProgramParameter( p, gl.LINK_STATUS ) ) {
+			if ( ! gl.isContextLost() && window.console ) { console.warn( 'Burn Reveal: ' + gl.getProgramInfoLog( p ) ); }
+			return null;
+		}
 		var u = {}, n = gl.getProgramParameter( p, gl.ACTIVE_UNIFORMS );
 		for ( var i = 0; i < n; i++ ) {
 			var name = gl.getActiveUniform( p, i ).name;
@@ -102,9 +107,28 @@
 
 		var canvas = root.querySelector( '.sc-burn__fire' );
 		var gl = canvas && canvas.getContext( 'webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' } );
-		if ( ! gl ) { return; }
-		var fire = program( gl, FIRE ), heat = program( gl, HEAT );
-		if ( ! fire || ! heat ) { return; }
+		// No fire: say so, and the stylesheet gives the plain stack its own height back.
+		if ( ! gl ) { root.classList.add( 'is-plain' ); return; }
+		// The fire's shader is large and a graphics driver can take seconds to compile it. Asking whether it is done
+		// would make the page wait for it, frozen, so where the browser can compile in the background it is left to,
+		// and the fire starts when it is ready. Until then the element holds its place (see the stylesheet).
+		var began = performance.now();
+		var pf = build( gl, FIRE ), ph = build( gl, HEAT ), par = gl.getExtension( 'KHR_parallel_shader_compile' );
+		var ready = function () {
+			var fire = finish( gl, pf ), heat = finish( gl, ph );
+			if ( ! fire || ! heat ) { root.classList.add( 'is-plain' ); return; }
+			// A long wait showed the first scene plain all that time: the fire then takes over as it is, with no burn-in from black.
+			live( root, canvas, gl, fire, heat, performance.now() - began < 600 );
+		};
+		if ( ! par ) { ready(); return; }
+		( function wait() {
+			if ( gl.isContextLost() ) { root.classList.add( 'is-plain' ); return; }
+			if ( gl.getProgramParameter( pf, par.COMPLETION_STATUS_KHR ) && gl.getProgramParameter( ph, par.COMPLETION_STATUS_KHR ) ) { ready(); return; }
+			requestAnimationFrame( wait );
+		}() );
+	}
+
+	function live( root, canvas, gl, fire, heat, quick ) {
 
 		var scenes = [].map.call( root.querySelectorAll( '.sc-burn__scene' ), function ( el ) {
 			return { el: el, img: el.querySelector( '.sc-burn__photo' ), title: el.querySelector( '.sc-burn__title' ), kind: el.querySelector( '.sc-burn__photo' ) ? 0 : 1, w: 1, h: 1 };
@@ -138,7 +162,9 @@
 			s.pic = texture( 1, 1, new Uint8Array( [ 11, 8, 7, 255 ] ) );
 			s.txt = texture( 1, 1, new Uint8Array( [ 0, 0, 0, 0 ] ) );
 			if ( ! s.img ) { return; }
-			var load = function () {
+			// A photo goes to the graphics card when its scene is first drawn, not all of them at page load.
+			s.upload = function () {
+				s.upload = null;
 				if ( ! s.img.naturalWidth ) { return; }
 				try {
 					gl.bindTexture( gl.TEXTURE_2D, s.pic );
@@ -150,7 +176,8 @@
 					s.h = s.img.naturalHeight;
 				} catch ( e ) { s.kind = 1; } // a photo from another site cannot be used: coal instead
 			};
-			if ( s.img.complete ) { load(); } else { s.img.addEventListener( 'load', load ); }
+			var load = s.upload;
+			if ( ! s.img.complete ) { s.upload = null; s.img.addEventListener( 'load', function () { s.upload = load; } ); }
 		} );
 
 		// The heat the pointer leaves behind.
@@ -162,9 +189,40 @@
 		} );
 
 		var W = 1, H = 1, dpr = 1;
+		// How much of the full sharpness is drawn. The fire is costly per pixel, so a device that cannot keep up (a weak
+		// graphics chip, or none: the browser then draws it on the processor) gets a smaller picture, stretched,
+		// instead of a page that stutters. It starts at the smallest size and grows once frames arrive on time:
+		// starting at full size would freeze a slow device for the very frames that find out it is slow.
+		var quality = 1, small = true, full = 1, step = 0, gaps = [], skip = 2, late = 0, FLOOR = .5;
+		var info = gl.getExtension( 'WEBGL_debug_renderer_info' );
+		var soft = /swiftshader|llvmpipe|software|basic render/i.test( info ? String( gl.getParameter( info.UNMASKED_RENDERER_WEBGL ) ) : '' );
+		// No graphics chip: every frame is drawn by the processor and holds the page up while it is. So the fire is
+		// drawn only when something changes (the scroll position, the pointer, a photo arriving), at one canvas pixel
+		// per page pixel, and stands still in between. It does not burn in on load.
+		var lastPos = -1, drawn = false;
+		if ( soft ) { step = 2; small = false; }
+
+		/** Watch how far apart frames arrive, and settle on a size. gap: milliseconds since the last frame. */
+		function pace( gap ) {
+			if ( step > 1 ) { return; }
+			if ( skip > 0 ) { skip--; return; } // the frames right after a resize say nothing
+			gaps.push( gap );
+			late = gap > 50 ? late + 1 : 0;
+			if ( step === 1 && late >= 4 ) { step = 2; small = true; size(); return; } // four late frames in a row: it cannot be drawn large
+			if ( gaps.length < 8 ) { return; }
+			var third = gaps.sort( function ( a, b ) { return a - b; } )[ 2 ]; // other scripts make some frames late: go by the better ones
+			gaps = []; late = 0; skip = 2;
+			if ( step === 0 ) {
+				if ( third > 24 ) { step = 2; return; } // slow even when small
+				step = 1; small = false; size();
+			} else if ( third > 30 && quality > .4 ) {
+				quality *= .7; size();
+			} else { step = 2; }
+		}
 
 		/** Draw a scene's heading exactly where the page would have put it. */
 		function drawText( s ) {
+			s.stale = false;
 			var c = document.createElement( 'canvas' );
 			c.width = canvas.width;
 			c.height = canvas.height;
@@ -201,9 +259,13 @@
 			W = stage.clientWidth;
 			H = stage.clientHeight;
 			dpr = Math.min( window.devicePixelRatio || 1, W < 800 ? 1.5 : 1.25, 2000 / W );
+			full = dpr;
+			if ( soft ) { quality = Math.min( 1, 1 / dpr ); }
+			dpr = small ? Math.min( dpr, FLOOR ) : Math.max( Math.min( dpr, FLOOR ), dpr * quality );
 			canvas.width = Math.max( 1, Math.round( W * dpr ) );
 			canvas.height = Math.max( 1, Math.round( H * dpr ) );
-			scenes.forEach( drawText );
+			// Each heading is drawn again when its scene is next on screen.
+			scenes.forEach( function ( s ) { s.stale = true; } );
 		}
 		size();
 		if ( document.fonts && document.fonts.ready ) { document.fonts.ready.then( size ); }
@@ -227,7 +289,7 @@
 			stage.addEventListener( 'pointerleave', function () { mouse = last = null; } );
 		}
 
-		var seen = false, running = false, born = 0, t0 = performance.now(), prev = t0, ignite = root.getAttribute( 'data-ignite' ) === '1', speed = 1;
+		var seen = false, running = false, born = 0, t0 = performance.now(), prev = t0, ignite = root.getAttribute( 'data-ignite' ) === '1' && ! soft && quick, speed = 1;
 		var shown = -1;
 
 		function bind( unit, tex, loc ) {
@@ -243,6 +305,7 @@
 		function frame( now ) {
 			if ( ! seen || document.hidden ) { running = false; return; }
 			requestAnimationFrame( frame );
+			pace( now - prev );
 			var dt = Math.min( .05, ( now - prev ) / 1000 );
 			prev = now;
 			var time = ( now - t0 ) / 1000;
@@ -260,6 +323,13 @@
 			// Each scene rests a moment before it catches.
 			var prog = Math.max( 0, Math.min( 1, ( f - .22 ) / .7 ) );
 			var A = scenes[ i ], B = scenes[ Math.min( i + 1, last1 ) ], kindA = A.kind, seed = i;
+			if ( soft ) {
+				// The pointer's heat needs about two seconds of frames to cool again.
+				var change = ! drawn || pos !== lastPos || ( moved && now - moved < 2200 ) || A.upload || A.stale || B.upload || B.stale;
+				lastPos = pos;
+				if ( ! change ) { return; }
+				drawn = true;
+			}
 
 			// Catch fire on load: black burns away to the first scene.
 			var lit = ignite ? Math.min( 1, ( now - born ) / 2400 ) : 1;
@@ -276,7 +346,7 @@
 			// Pointer heat. Until someone moves, an idle flame wanders by itself.
 			var still = now - moved, to = still < 180 ? mouse : null, seg = [ -9, -9, -9, -9 ], add = 0;
 			if ( usePointer && ! intro && last1 > 0 ) {
-				if ( ! to && ( ! mouse || still > 3500 ) ) {
+				if ( ! to && ! soft && ( ! mouse || still > 3500 ) ) {
 					var w = time * .55;
 					to = W < 800 ? [ .62 + .25 * Math.sin( w * 1.3 ), .8 + .08 * Math.sin( w * 2.1 ) ] : [ .76 + .14 * Math.sin( w * 1.3 ), .56 + .2 * Math.sin( w * 2.1 + 1 ) ];
 				}
@@ -302,6 +372,11 @@
 
 			gl.bindFramebuffer( gl.FRAMEBUFFER, null );
 			gl.viewport( 0, 0, canvas.width, canvas.height );
+			gl.useProgram( fire.p );
+			[ A, B ].forEach( function ( s ) {
+				if ( s.upload ) { s.upload(); }
+				if ( s.stale ) { drawText( s ); }
+			} );
 			gl.useProgram( fire.p );
 			var u = fire.u, ca = cover( A ), cb = cover( B );
 			bind( 0, A.pic || none, u.ia );
@@ -338,6 +413,7 @@
 		canvas.addEventListener( 'webglcontextlost', function () {
 			seen = false;
 			root.classList.remove( 'is-live' );
+			root.classList.add( 'is-plain' );
 		} );
 	}
 
