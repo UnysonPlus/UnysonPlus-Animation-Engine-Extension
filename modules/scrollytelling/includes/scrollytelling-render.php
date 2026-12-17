@@ -45,7 +45,7 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 	$o = ( isset( $s[ $mode ] ) && is_array( $s[ $mode ] ) ) ? $s[ $mode ] : array();
 
 	$side = ( isset( $o['pin_side'] ) && in_array( $o['pin_side'], array( 'left', 'right', 'top' ), true ) ) ? $o['pin_side'] : 'left';
-	$prog = ( isset( $o['progress'] ) && in_array( $o['progress'], array( 'dots', 'bar', 'none' ), true ) ) ? $o['progress'] : 'dots';
+	$prog = ( isset( $o['progress'] ) && in_array( $o['progress'], array( 'dots', 'bar', 'menu', 'none' ), true ) ) ? $o['progress'] : 'dots';
 
 	$cls           = isset( $attr['class'] ) ? trim( (string) $attr['class'] ) : '';
 	$attr['class'] = esc_attr( trim( $cls . ' upw-story' ) );
@@ -62,7 +62,21 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 	// Full-screen Stage layout: every column is a scene; optional scrubbed backdrop behind them.
 	$layout = ( isset( $o['layout'] ) && $o['layout'] === 'stage' ) ? 'stage' : 'panel';
 	$attr['data-story-layout'] = esc_attr( $layout );
+	if ( $layout !== 'stage' && $prog === 'menu' ) {
+		$attr['data-story-progress'] = 'dots'; // the menu names scenes, which only a Stage has
+	}
 	if ( $layout === 'stage' ) {
+		// Scene menu: one name per line (an empty line keeps the scene's own heading).
+		if ( $prog === 'menu' ) {
+			$names = array_map( function ( $n ) { return trim( wp_strip_all_tags( $n ) ); }, preg_split( '/\r\n|\r|\n/', (string) ( $o['scene_names'] ?? '' ) ) );
+			$attr['data-story-menu'] = base64_encode( wp_json_encode( array(
+				'label'  => __( 'Scenes', 'fw' ),
+				/* translators: %d: the number of a scene without a name or a heading. */
+				'scene'  => __( 'Scene %d', 'fw' ),
+				'names'  => $names,
+				'colour' => function_exists( 'upw_interactions_colour' ) ? upw_interactions_colour( $o['menu_colour'] ?? '' ) : '',
+			) ) );
+		}
 		$attr['data-story-scenelen'] = esc_attr( (string) max( 0.5, min( 3, (float) ( $o['scene_length'] ?? 1 ) ) ) );
 		// Exit hand-off — fade the pinned stage into the Section background near the end.
 		if ( isset( $o['exit'] ) && $o['exit'] === 'fade' ) {

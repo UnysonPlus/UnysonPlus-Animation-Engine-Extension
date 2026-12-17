@@ -149,8 +149,21 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 				'choices' => array(
 					'dots' => __( 'Dots', 'fw' ),
 					'bar'  => __( 'Bar', 'fw' ),
+					'menu' => __( 'Scene menu (names, Stage only)', 'fw' ),
 					'none' => __( 'None', 'fw' ),
 				),
+			),
+			'scene_names'  => array(
+				'type'  => 'textarea',
+				'label' => __( 'Scene names', 'fw' ),
+				'desc'  => __( 'Scene menu only. One name per line, in the order of the scenes. An empty line uses that scene\'s own heading.', 'fw' ),
+				'value' => '',
+			),
+			'menu_colour'  => array(
+				'type'  => 'rgba-color-picker',
+				'label' => __( 'Scene menu highlight colour', 'fw' ),
+				'desc'  => __( 'Scene menu only. The colour of the current name and the progress line. Empty = the text colour.', 'fw' ),
+				'value' => '',
 			),
 		);
 
