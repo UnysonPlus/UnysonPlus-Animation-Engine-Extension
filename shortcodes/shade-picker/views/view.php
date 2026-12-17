@@ -33,6 +33,7 @@ $num = function ( $k, $default, $min, $max ) use ( $atts ) {
 $shades = array_values( array_filter( (array) ( $atts['shades'] ?? array() ), 'is_array' ) );
 $photo  = $pic( $atts['image'] ?? array() );
 $mask   = $pic( $atts['mask'] ?? array() );
+$first  = $pic( $atts['first'] ?? array() );
 if ( '' === $photo['src'] || ! $shades ) {
 	if ( function_exists( 'fw_is_editor_context' ) && fw_is_editor_context() ) {
 		echo '<div class="sc-shade__empty">' . esc_html__( 'Shade Picker: add a photo, a mask and some shades to see it.', 'fw' ) . '</div>';
@@ -123,6 +124,48 @@ $style = '--shade-h:' . $num( 'height', 100, 50, 100 )
 	. ';--shade-px:' . $cfg['px'];
 if ( $over && '' !== $cfg['shades'][ $start ]['bg'] ) {
 	$style .= ';--shade-bg:' . $cfg['shades'][ $start ]['bg'];
+	// The text and button colours the script would set once it runs (same sums as shade-picker.js), so the first paint
+	// already has them. Only for plain colours: a theme variable is left to the script.
+	$to_rgb = function ( $c ) {
+		$c = trim( (string) $c );
+		if ( preg_match( '/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', $c, $m ) ) {
+			$x = 3 === strlen( $m[1] ) ? $m[1][0] . $m[1][0] . $m[1][1] . $m[1][1] . $m[1][2] . $m[1][2] : $m[1];
+			return array( hexdec( substr( $x, 0, 2 ) ) / 255, hexdec( substr( $x, 2, 2 ) ) / 255, hexdec( substr( $x, 4, 2 ) ) / 255 );
+		}
+		if ( preg_match( '/^rgba?\(\s*(\d{1,3})[,\s]+(\d{1,3})[,\s]+(\d{1,3})\s*(?:[,\/]\s*1(?:\.0+)?\s*)?\)$/i', $c, $m ) ) {
+			return array( min( 255, (int) $m[1] ) / 255, min( 255, (int) $m[2] ) / 255, min( 255, (int) $m[3] ) / 255 );
+		}
+		return null;
+	};
+	$lum = function ( $c ) {
+		$l = array_map( function ( $v ) { return $v <= .03928 ? $v / 12.92 : pow( ( $v + .055 ) / 1.055, 2.4 ); }, $c );
+		return .2126 * $l[0] + .7152 * $l[1] + .0722 * $l[2];
+	};
+	$contrast = function ( $a, $b ) use ( $lum ) {
+		$x = $lum( $a );
+		$y = $lum( $b );
+		return ( max( $x, $y ) + .05 ) / ( min( $x, $y ) + .05 );
+	};
+	$to_css = function ( $c ) {
+		return 'rgb(' . implode( ',', array_map( function ( $v ) { return (int) round( $v * 255 ); }, $c ) ) . ')';
+	};
+	$bg_rgb  = $to_rgb( $cfg['shades'][ $start ]['bg'] );
+	$ink_set = $cfg['shades'][ $start ]['ink'];
+	$ink_rgb = '' !== $ink_set ? $to_rgb( $ink_set ) : ( $bg_rgb ? ( $contrast( array( 1, 1, 1 ), $bg_rgb ) >= 4.5 ? array( 1, 1, 1 ) : array( .08, .05, .06 ) ) : null );
+	if ( $bg_rgb && $ink_rgb ) {
+		// The backdrop colour drawn toward black or white until it reads on the text colour: the button's label.
+		$end = $lum( $ink_rgb ) > .18 ? 0 : 1;
+		$on  = array( $end, $end, $end );
+		for ( $k = 0; $k < 10; $k++ ) {
+			$t = array_map( function ( $v ) use ( $end, $k ) { return $v + ( $end - $v ) * $k / 10; }, $bg_rgb );
+			if ( $contrast( $t, $ink_rgb ) >= 4.5 ) {
+				$on = $t;
+				break;
+			}
+		}
+		$style .= ';--shade-ink:' . $to_css( $ink_rgb ) . ';--shade-on:' . $to_css( $on );
+		$class .= ' is-tinted';
+	}
 }
 $sizes = $over ? '(max-aspect-ratio: 1/1) ' . round( 100 / $pw ) . 'vw, 100vw' : '(max-width: 767px) 100vw, 60vw';
 
@@ -133,6 +176,12 @@ if ( $photo['id'] ) {
 	echo wp_get_attachment_image( $photo['id'], 'full', false, array( 'class' => 'sc-shade__photo', 'sizes' => $sizes, 'decoding' => 'async' ) );
 } else {
 	echo '<img class="sc-shade__photo" src="' . esc_url( $photo['src'] ) . '" alt="" decoding="async">';
+}
+// The starting picture: the finished first view, over the plain photo until the canvas has taken over.
+if ( $first['id'] ) {
+	echo wp_get_attachment_image( $first['id'], 'full', false, array( 'class' => 'sc-shade__first', 'sizes' => $sizes, 'alt' => '', 'aria-hidden' => 'true', 'loading' => 'eager', 'fetchpriority' => 'high', 'decoding' => 'async' ) );
+} elseif ( '' !== $first['src'] ) {
+	echo '<img class="sc-shade__first" src="' . esc_url( $first['src'] ) . '" alt="" aria-hidden="true" fetchpriority="high" decoding="async">';
 }
 echo '</div><canvas class="sc-shade__canvas" aria-hidden="true"></canvas>';
 if ( $spots ) {

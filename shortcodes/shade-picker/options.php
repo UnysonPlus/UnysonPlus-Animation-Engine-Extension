@@ -24,6 +24,7 @@ $options = array(
 		'options' => array(
 			'image'     => $shade_image( __( 'Photo', 'fw' ), __( 'The product in one clear colour. A mid-tone, such as red, blue or green, recolours best; pure black and pure white give the least range.', 'fw' ) ),
 			'mask'      => $shade_image( __( 'What to recolour', 'fw' ), __( 'The same picture, same size, marking the product. Either a <strong>cut-out</strong> of the part to recolour on a transparent background, or a <strong>mask</strong>: green (or white) gets the product colour, black gets the backdrop colour, red is never touched.', 'fw' ) ),
+			'first'     => $shade_image( __( 'Starting picture', 'fw' ), __( 'Optional. A picture of the photo as it looks when the page opens: the same size and crop, already in the colour of the shade shown first. It is shown until the effect has started, so the page opens in its finished look, with no change from the plain photo a moment later. Make it again when the photo, the first shade or its colours change.', 'fw' ) ),
 			'source'    => $shade_color( __( 'Product colour in the photo', 'fw' ), __( 'Leave empty: it is measured from the photo. Set it only if the shades come out too light or too dark.', 'fw' ) ),
 			'source_bg' => $shade_color( __( 'Backdrop colour in the photo', 'fw' ), __( 'Leave empty: it is measured too.', 'fw' ) ),
 			'layout'    => array(

@@ -3,6 +3,10 @@
 .sc-shade__media { position: relative; overflow: hidden; }
 .sc-shade__crop { position: absolute; inset: 0; overflow: hidden; }
 .sc-shade .sc-shade__photo { display: block; max-width: none; width: 100%; height: 100%; object-fit: cover; object-position: var(--shade-fx) var(--shade-fy); border-radius: 0; }
+/* The starting picture lies over the plain photo until the canvas shows, then steps aside. */
+.sc-shade .sc-shade__first { position: absolute; inset: 0; display: block; max-width: none; width: 100%; height: 100%; object-fit: cover; object-position: var(--shade-fx) var(--shade-fy); border-radius: 0; }
+.sc-shade.is-live .sc-shade__first { visibility: hidden; transition: visibility 0s .4s; }
+.sc-shade.is-plain .sc-shade__first { display: none; }
 .sc-shade__canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity .35s; }
 .sc-shade.is-live .sc-shade__canvas { opacity: 1; }
 
@@ -47,7 +51,7 @@
 .sc-shade--over.is-tinted .sc-shade__buy.btn { background: var(--shade-ink); border-color: var(--shade-ink); color: var(--shade-on); transition: background-color .5s, color .5s, opacity .2s; }
 .sc-shade--over.is-tinted .sc-shade__buy.btn:hover { opacity: .88; }
 @media (max-aspect-ratio: 8/5) {
-	.sc-shade--over .sc-shade__photo.sc-shade__photo { object-position: var(--shade-fm) var(--shade-fy); }
+	.sc-shade--over .sc-shade__photo.sc-shade__photo, .sc-shade--over .sc-shade__first.sc-shade__first { object-position: var(--shade-fm) var(--shade-fy); }
 }
 
 /* Edge to edge. --shade-vw is the window without its scrollbar, set by the script. */
