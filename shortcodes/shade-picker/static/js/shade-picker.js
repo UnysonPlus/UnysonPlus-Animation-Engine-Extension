@@ -150,14 +150,93 @@
 	function part( img ) {
 		return img ? file( img ).then( function ( blob ) { return { img: img, blob: blob, w: fileWidth( img ) }; } ) : Promise.resolve( null );
 	}
+	/**
+	 * A helper thread. The browser reads a photo's file in the background, but it shrinks the picture, and hands over
+	 * its pixels, on the page's own thread: a fifth of a second for a large photo on a slow processor. On a thread of
+	 * its own none of that holds the page. This function is the whole of that thread's code; it gets tally() handed in.
+	 */
+	function work( tally ) {
+		function bmp( blob, w ) {
+			var o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+			if ( w ) { o.resizeWidth = w; o.resizeQuality = 'high'; }
+			return createImageBitmap( blob, o );
+		}
+		function px( blob, w, h ) {
+			return bmp( blob, w ).then( function ( b ) {
+				var x = new OffscreenCanvas( w, h ).getContext( '2d', { willReadFrequently: true } );
+				x.drawImage( b, 0, 0, w, h );
+				b.close();
+				return x.getImageData( 0, 0, w, h ).data;
+			} );
+		}
+		self.onmessage = function ( e ) {
+			var d = e.data;
+			function done( out, move ) { self.postMessage( { id: d.id, out: out }, move || [] ); }
+			function fail() { done( null ); }
+			try {
+				if ( d.measure ) {
+					Promise.all( [ px( d.blob, d.w, d.h ), d.mask ? px( d.mask, d.w, d.h ) : null ] ).then( function ( r ) {
+						done( tally( r[ 0 ], r[ 1 ], d.w, d.h ) );
+					} ).catch( fail );
+				} else {
+					bmp( d.blob, d.w ).then( function ( b ) { done( b, [ b ] ); } ).catch( fail );
+				}
+			} catch ( err ) { fail(); }
+		};
+	}
+	var helper = null, helperUrl = '', helperOff = false, asked = {}, askId = 0, idle = 0;
+	function dismiss( broken ) {
+		var waiting = asked;
+		if ( helper ) { helper.terminate(); }
+		helper = null;
+		asked = {};
+		if ( broken ) { helperOff = true; }
+		Object.keys( waiting ).forEach( function ( k ) { waiting[ k ]( null ); } );
+	}
+	/** Ask the helper thread; null where there is none (a strict content policy, an old browser) or it could not. */
+	function ask( msg ) {
+		if ( helperOff || ! window.Worker || ! window.Blob || ! window.URL || ! URL.createObjectURL ) { return Promise.resolve( null ); }
+		try {
+			if ( ! helper ) {
+				helperUrl = helperUrl || URL.createObjectURL( new Blob( [ '(' + work + ')(' + tally + ')' ], { type: 'text/javascript' } ) );
+				helper = new Worker( helperUrl );
+				helper.onmessage = function ( e ) {
+					var f = asked[ e.data.id ];
+					delete asked[ e.data.id ];
+					if ( f ) { f( e.data.out ); }
+					// Nothing left to do: let the thread go. It is started again when it is needed (the second photo, a resize).
+					clearTimeout( idle );
+					if ( ! Object.keys( asked ).length ) { idle = setTimeout( function () { dismiss( false ); }, 8000 ); }
+				};
+				helper.onerror = function ( e ) {
+					if ( e && e.preventDefault ) { e.preventDefault(); }
+					dismiss( true );
+				};
+			}
+		} catch ( e ) {
+			helper = null;
+			helperOff = true;
+			return Promise.resolve( null );
+		}
+		return new Promise( function ( ok ) {
+			msg.id = ++askId;
+			asked[ msg.id ] = ok;
+			clearTimeout( idle );
+			helper.postMessage( msg );
+		} );
+	}
+
 	/** The picture `width` wide (0 = as it is), made off the page's thread; null where it cannot be. */
 	function bitmap( pic, width ) {
 		if ( ! pic.blob ) { return Promise.resolve( null ); }
-		var o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-		if ( width ) { o.resizeWidth = width; o.resizeQuality = 'high'; }
-		try {
-			return createImageBitmap( pic.blob, o ).catch( function () { return null; } );
-		} catch ( e ) { return Promise.resolve( null ); }
+		return ask( { blob: pic.blob, w: width } ).then( function ( made ) {
+			if ( made ) { return made; }
+			var o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+			if ( width ) { o.resizeWidth = width; o.resizeQuality = 'high'; }
+			try {
+				return createImageBitmap( pic.blob, o ).catch( function () { return null; } );
+			} catch ( e ) { return null; }
+		} );
 	}
 
 	function pixels( src, w, h ) {
@@ -169,47 +248,61 @@
 		return x.getImageData( 0, 0, w, h ).data; // throws for a picture from another site
 	}
 
-	/** What colour do the product and the backdrop have in this photo? */
+	/**
+	 * What colour do the product and the backdrop have in these pixels? (p: the photo, m: its mask or null.)
+	 * Runs on the helper thread too, so it must not use anything outside itself.
+	 */
+	function tally( p, m, w, h ) {
+		var out = { alpha: 0, edge: [ 0, 0, 0 ] }, prod = [], back = [], low = [], i, n = w * h;
+		for ( i = 0; m && i < n; i++ ) { if ( m[ i * 4 + 3 ] < 128 ) { out.alpha = 1; break; } }
+		for ( i = 0; i < n; i++ ) {
+			var j = i * 4, keep = 0, pr = 0;
+			if ( m ) {
+				pr = out.alpha ? m[ j + 3 ] : m[ j + 1 ];
+				keep = out.alpha ? 0 : Math.min( Math.max( 0, m[ j ] - m[ j + 2 ] ), 255 - m[ j + 1 ] );
+			}
+			if ( pr > 230 ) { prod.push( i ); } else if ( pr < 12 && keep < 12 ) {
+				back.push( i );
+				if ( i >= n - w * 4 ) { low.push( i ); }
+			}
+		}
+		// The lit middle of the area: not its shadows, not its shine. Sorted by brightness as plain numbers
+		// (brightness in the high part, the pixel in the low part), which is many times faster than sorting objects.
+		function typical( list, a, b ) {
+			if ( ! list.length ) { return null; }
+			var keys = new Float64Array( list.length ), k, q, s = [ 0, 0, 0 ], count = 0;
+			for ( k = 0; k < list.length; k++ ) {
+				q = list[ k ] * 4;
+				keys[ k ] = Math.round( ( .299 * p[ q ] + .587 * p[ q + 1 ] + .114 * p[ q + 2 ] ) * 256 ) * 1048576 + list[ k ];
+			}
+			keys.sort();
+			for ( k = Math.floor( list.length * a ); k < Math.max( 1, Math.ceil( list.length * b ) ) && k < list.length; k++ ) {
+				q = ( keys[ k ] % 1048576 ) * 4;
+				s[ 0 ] += p[ q ]; s[ 1 ] += p[ q + 1 ]; s[ 2 ] += p[ q + 2 ];
+				count++;
+			}
+			return [ s[ 0 ] / 255 / count, s[ 1 ] / 255 / count, s[ 2 ] / 255 / count ];
+		}
+		out.prod = typical( prod, .55, .9 ) || [ .5, .5, .5 ];
+		out.back = typical( back, .5, .9 ) || [ .5, .5, .5 ];
+		out.edge = typical( low, 0, 1 ) || out.back;
+		return out;
+	}
 	function measure( pic, mask ) {
 		var img = pic.img, w = 360, h = Math.min( 2900, Math.max( 1, Math.round( w * img.naturalHeight / img.naturalWidth ) ) );
-		return Promise.all( [ bitmap( pic, w ), mask ? bitmap( mask, w ) : null ] ).then( function ( small ) {
-			var p = pixels( small[ 0 ] || img, w, h ), out = { alpha: 0, edge: [ 0, 0, 0 ] }, prod = [], back = [], low = [], i, n = w * h;
-			var m = mask ? pixels( small[ 1 ] || mask.img, w, h ) : null;
-			small.forEach( function ( b ) { if ( b && b.close ) { b.close(); } } );
-			for ( i = 0; m && i < n; i++ ) { if ( m[ i * 4 + 3 ] < 128 ) { out.alpha = 1; break; } }
-			for ( i = 0; i < n; i++ ) {
-				var j = i * 4, keep = 0, pr = 0;
-				if ( m ) {
-					pr = out.alpha ? m[ j + 3 ] : m[ j + 1 ];
-					keep = out.alpha ? 0 : Math.min( Math.max( 0, m[ j ] - m[ j + 2 ] ), 255 - m[ j + 1 ] );
-				}
-				if ( pr > 230 ) { prod.push( i ); } else if ( pr < 12 && keep < 12 ) {
-					back.push( i );
-					if ( i >= n - w * 4 ) { low.push( i ); }
-				}
-			}
-			// The lit middle of the area: not its shadows, not its shine. Sorted by brightness as plain numbers
-			// (brightness in the high part, the pixel in the low part), which is many times faster than sorting objects.
-			function typical( list, a, b ) {
-				if ( ! list.length ) { return null; }
-				var keys = new Float64Array( list.length ), k, q, s = [ 0, 0, 0 ], count = 0;
-				for ( k = 0; k < list.length; k++ ) {
-					q = list[ k ] * 4;
-					keys[ k ] = Math.round( ( .299 * p[ q ] + .587 * p[ q + 1 ] + .114 * p[ q + 2 ] ) * 256 ) * 1048576 + list[ k ];
-				}
-				keys.sort();
-				for ( k = Math.floor( list.length * a ); k < Math.max( 1, Math.ceil( list.length * b ) ) && k < list.length; k++ ) {
-					q = ( keys[ k ] % 1048576 ) * 4;
-					s[ 0 ] += p[ q ]; s[ 1 ] += p[ q + 1 ]; s[ 2 ] += p[ q + 2 ];
-					count++;
-				}
-				return s.map( function ( v ) { return v / 255 / count; } );
-			}
-			out.prod = typical( prod, .55, .9 ) || [ .5, .5, .5 ];
-			out.back = typical( back, .5, .9 ) || [ .5, .5, .5 ];
-			out.edge = typical( low, 0, 1 ) || out.back;
-			return out;
-		} );
+		function here() {
+			return Promise.all( [ bitmap( pic, w ), mask ? bitmap( mask, w ) : null ] ).then( function ( small ) {
+				var p = pixels( small[ 0 ] || img, w, h ), m = mask ? pixels( small[ 1 ] || mask.img, w, h ) : null;
+				small.forEach( function ( b ) { if ( b && b.close ) { b.close(); } } );
+				return tally( p, m, w, h );
+			} );
+		}
+		if ( ! pic.blob || ( mask && ! mask.blob ) ) { return here(); }
+		return ask( { measure: 1, blob: pic.blob, mask: mask ? mask.blob : null, w: w, h: h } ).then( function ( out ) { return out || here(); } );
+	}
+	/** Both pictures of one view, with their files. */
+	function pair( r ) {
+		return Promise.all( [ part( r[ 0 ] ), part( r[ 1 ] ) ] ).then( function ( q ) { return { img: q[ 0 ], mask: q[ 1 ] }; } );
 	}
 
 	function start( root ) {
@@ -239,11 +332,20 @@
 		// The shader compiles in the background where the browser can do that: asking whether it is done would make
 		// the page wait for the graphics driver. The plain photo shows until it is.
 		var built = build( gl ), par = gl.getExtension( 'KHR_parallel_shader_compile' );
+		// The photo and its mask are fetched meanwhile.
+		var ready = photo.complete && photo.naturalWidth ? Promise.resolve( photo ) : new Promise( function ( ok, no ) {
+			photo.addEventListener( 'load', function () { ok( photo ); }, { once: true } );
+			photo.addEventListener( 'error', no, { once: true } );
+		} );
+		var first = Promise.all( [ ready, load( cfg.mask ) ] ).then( pair );
+		first.catch( function () {} ); // reported where it is used, in begin()
 		var go = function () {
 			var prog = finish( gl, built );
 			if ( prog ) { begin( prog ); } else { plain(); }
 		};
-		if ( ! par ) { go(); return; }
+		// A browser that cannot say when it is done would make the page wait here. Send the work off and come back when
+		// the pictures are in: by then it is usually finished, and the wait is short.
+		if ( ! par ) { gl.flush(); first.then( go, go ); return; }
 		( function wait() {
 			if ( gl.isContextLost() ) { plain(); return; }
 			if ( gl.getProgramParameter( built, par.COMPLETION_STATUS_KHR ) ) { go(); } else { requestAnimationFrame( wait ); }
@@ -333,11 +435,6 @@
 				pics[ i ] = p;
 			} );
 		}
-		/** Both pictures of one view, with their files. */
-		function pair( r ) {
-			return Promise.all( [ part( r[ 0 ] ), part( r[ 1 ] ) ] ).then( function ( q ) { return { img: q[ 0 ], mask: q[ 1 ] }; } );
-		}
-
 		function wide() {
 			if ( ! cfg.over ) { return; }
 			// The first thing under a site header: fit the rest of the screen.
@@ -591,11 +688,7 @@
 		}
 
 		words( false );
-		var ready = photo.complete && photo.naturalWidth ? Promise.resolve( photo ) : new Promise( function ( ok, no ) {
-			photo.addEventListener( 'load', function () { ok( photo ); }, { once: true } );
-			photo.addEventListener( 'error', no, { once: true } );
-		} );
-		Promise.all( [ ready, load( cfg.mask ) ] ).then( pair ).then( function ( p ) {
+		first.then( function ( p ) {
 			return learn( 0, p );
 		} ).then( function () {
 			if ( dead ) { return null; }
