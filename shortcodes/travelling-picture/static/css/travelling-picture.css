@@ -1,0 +1,52 @@
+/* Animation Engine — Travelling Picture. The element takes no room; its layer is fixed over the screen.
+   Depth, back to front: loose pieces (-1), the page's content, the picture (3), .upw-in-front (4), loose
+   pieces at the front (5), all inside the page's content so the header and menus stay above. */
+.sc-travel {
+	height: 0;
+}
+.upw-depth {
+	isolation: isolate;
+}
+.upw-in-front {
+	position: relative;
+	z-index: 4;
+}
+.sc-travel__layer {
+	position: fixed;
+	inset: 0;
+	height: 100vh;
+	height: 100lvh;
+	z-index: 3;
+	overflow: hidden;
+	pointer-events: none;
+	contain: strict;
+}
+.sc-travel__vh {
+	position: absolute;
+	width: 0;
+	height: 100vh;
+	height: 100svh;
+}
+.sc-travel__group {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 0;
+	height: 0;
+	visibility: hidden;
+	will-change: transform;
+}
+.sc-travel__film,
+.sc-travel__steam {
+	position: absolute;
+	display: block;
+	max-width: none;
+}
+.sc-travel__still {
+	position: absolute;
+	z-index: 3;
+	max-width: none;
+	width: auto;
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}

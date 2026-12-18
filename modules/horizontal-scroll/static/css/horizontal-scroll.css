@@ -52,6 +52,11 @@
 	padding-left: max(0px, calc((100% - var(--hs-cap)) / 2)) !important;
 	padding-right: max(0px, calc((100% - var(--hs-cap)) / 2)) !important;
 }
+/* Panels as wide as the screen: no side margins, so each one fills it. */
+.upw-hs-pin .upw-hs-track--edge {
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+}
 .upw-hs-track--flex > .upw-hs-panel { flex-shrink: 0 !important; }
 .upw-hscroll[data-hs-panel="auto"] .upw-hs-track--flex > .upw-hs-panel { max-width: 100%; }
 .upw-hscroll[data-hs-panel="auto"] .upw-hs-track--grid > .upw-hs-panel { width: var(--hs-cell); max-width: none; }

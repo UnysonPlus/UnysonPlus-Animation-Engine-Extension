@@ -80,7 +80,10 @@
 		track.classList.add('upw-hs-track');
 		panels.forEach(function (p) { p.classList.add('upw-hs-panel'); });
 
-		if (style === 'drag') { initDrag(sec, pin, track); return; }
+		// Panels as wide as the screen run edge to edge: a Flexbox's side margins would push them all sideways.
+		function edges() { if (flex) { track.classList.toggle('upw-hs-track--edge', panels[0].offsetWidth >= pin.clientWidth); } }
+
+		if (style === 'drag') { initDrag(sec, pin, track, edges); return; }
 
 		var padTop = 0; // a Flexbox's own top spacing scrolls past before the pin holds
 		// How far an element sits from the pin's left edge, whatever transforms are on it.
@@ -88,6 +91,7 @@
 		// The side margin to leave after the last panel: none when the panel is as wide as the screen.
 		function endGap(side) { return clamp(pin.clientWidth - panels[panels.length - 1].offsetWidth, 0, Math.max(0, side)); }
 		function distance() {
+			edges();
 			if (flex) {
 				// From the first panel's edge to the last one's, plus the track's side margins, less what is in view.
 				var ts = getComputedStyle(track), ss = getComputedStyle(sec), last = panels[panels.length - 1];
@@ -114,10 +118,21 @@
 			return s;
 		}
 
+		// Snap glides on after the scroll has stopped, so it names the panel it is heading for (nearest the middle
+		// there): Scroll Color Shift reads that instead of where the panels are halfway.
+		var headed = null;
+		function heading(x) {
+			if (x === headed) { return; }
+			headed = x;
+			var mid = pin.clientWidth / 2 - x, best = 0, near = Infinity;
+			panels.forEach(function (p, i) { var d = Math.abs(offset(p) + p.offsetWidth / 2 - mid); if (d < near) { near = d; best = i; } });
+			panels.forEach(function (p, i) { p.classList.toggle('upw-hs-at', i === best); });
+		}
+
 		function paintTrack(scrolled, skewDeg) {
 			var baseX;
 			if (style === 'reverse') { baseX = -(dist - scrolled); }
-			else if (style === 'snap') { var step = panels[0].getBoundingClientRect().width || 1; baseX = clamp(-Math.round(scrolled / step) * step, -dist, 0); }
+			else if (style === 'snap') { var step = panels[0].getBoundingClientRect().width || 1; baseX = clamp(-Math.round(scrolled / step) * step, -dist, 0); heading(baseX); }
 			else { baseX = -scrolled; }
 			var t = 'translate3d(' + baseX + 'px,0,0)';
 			if (skewDeg) { t += ' skewX(' + skewDeg.toFixed(2) + 'deg)'; }
@@ -179,7 +194,7 @@
 				lastY = y;
 				tick();
 			}
-			function recompute() { if (!document.documentElement.contains(sec)) { window.removeEventListener('resize', recompute); window.removeEventListener('load', recompute); return; } dist = distance(); lastY = -1; tick(); }
+			function recompute() { if (!document.documentElement.contains(sec)) { window.removeEventListener('resize', recompute); window.removeEventListener('load', recompute); return; } dist = distance(); lastY = -1; headed = null; tick(); }
 			window.addEventListener('resize', recompute, { passive: true });
 			window.addEventListener('load', recompute);
 			window.upwAnimRaf.add(frame); // the shared frame scheduler (upw-raf.js, this script's dependency)
@@ -188,10 +203,10 @@
 	}
 
 	// Free horizontal drag-through: not pinned, panel-height strip; pointer/touch drag + inertia.
-	function initDrag(sec, pin, track) {
+	function initDrag(sec, pin, track, edges) {
 		pin.classList.add('upw-hs-drag');
 		var x = 0, min = 0, startX = 0, startPos = 0, dragging = false, vx = 0, last = 0, raf = null;
-		function bounds() { min = Math.min(0, pin.clientWidth - track.scrollWidth); }
+		function bounds() { edges(); min = Math.min(0, pin.clientWidth - track.scrollWidth); }
 		function apply() { x = clamp(x, min, 0); track.style.transform = 'translate3d(' + x + 'px,0,0)'; }
 		function px(e) { return e.touches ? e.touches[0].clientX : e.clientX; }
 		// Window mouse listeners are added only WHILE dragging (on mousedown) and removed on mouseup,

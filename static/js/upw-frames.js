@@ -135,3 +135,34 @@
 		};
 	};
 })();
+
+/**
+ * window.upwArrival — one starting shot for everything that plays when the page opens (the Travelling Picture's
+ * entrance, the Loose Pieces' burst), so they begin together and only once their pictures are in.
+ *   upwArrival.join(promise)  wait for this too (6 s at most);
+ *   upwArrival.go(fn)         fn(late) when it starts; late = true when it has already started.
+ * <html> has the class upw-arriving until then (upw_arrival_script() in PHP) and upw-arrived afterwards.
+ */
+(function () {
+	'use strict';
+	if (window.upwArrival) { return; }
+	var waits = [], calls = [], started = false, armed = false;
+	function start() {
+		if (started) { return; }
+		started = true;
+		document.documentElement.classList.remove('upw-arriving');
+		document.documentElement.classList.add('upw-arrived');
+		calls.forEach(function (f) { f(false); });
+	}
+	function arm() {
+		if (armed) { return; }
+		armed = true;
+		setTimeout(start, 6000);
+		// After every element on the page has had its turn to join.
+		setTimeout(function () { Promise.all(waits).then(start, start); }, 0);
+	}
+	window.upwArrival = {
+		join: function (p) { waits.push(p); if (document.readyState !== 'loading') { arm(); } else { document.addEventListener('DOMContentLoaded', arm); } },
+		go: function (f) { if (started) { f(true); } else { calls.push(f); } }
+	};
+})();

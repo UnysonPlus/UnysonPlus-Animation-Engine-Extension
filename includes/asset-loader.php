@@ -140,6 +140,23 @@ if ( ! function_exists( 'upw_anim_split_handle' ) ) :
 	}
 endif;
 
+if ( ! function_exists( 'upw_arrival_script' ) ) :
+	/**
+	 * For elements that play when the page opens: a tiny inline script that puts the class upw-arriving on <html>
+	 * from the very first paint, so CSS can hold words back until the arrival starts (window.upwArrival takes it off).
+	 * Printed once per page; given back after 9 s if the runtime never comes. Nothing in the editors.
+	 */
+	function upw_arrival_script() {
+		static $done = false;
+		if ( $done || ( function_exists( 'fw_is_editor_context' ) && fw_is_editor_context() ) ) {
+			return '';
+		}
+		$done = true;
+		$calm = ! function_exists( 'upw_anim_engine_setting' ) || 'no' !== upw_anim_engine_setting( 'respect_reduced_motion', 'yes' );
+		return '<script>(function(h){if(/[?&]fw-live-editor/.test(location.search)' . ( $calm ? '||matchMedia("(prefers-reduced-motion: reduce)").matches' : '' ) . ')return;h.classList.add("upw-arriving");setTimeout(function(){h.classList.remove("upw-arriving")},9000)})(document.documentElement)</script>';
+	}
+endif;
+
 if ( ! function_exists( 'upw_anim_frames_handle' ) ) :
 	/**
 	 * Register + enqueue the shared loader for picture sequences (static/js/upw-frames.js, window.upwFrames) and

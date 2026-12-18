@@ -1,0 +1,28 @@
+/* Animation Engine — Loose Pieces. The element takes no room; its two layers are fixed over the screen.
+   Depth, back to front: pieces at the back (-1), the page's content, a Travelling Picture (3), .upw-in-front (4),
+   blurred pieces at the front (5), all inside the page's content so the header and menus stay above. */
+.sc-loose {
+	height: 0;
+}
+.upw-depth {
+	isolation: isolate;
+}
+.upw-in-front {
+	position: relative;
+	z-index: 4;
+}
+.sc-loose__layer {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	max-width: none;
+	height: 100vh;
+	height: 100lvh;
+	pointer-events: none;
+}
+.sc-loose__layer--back {
+	z-index: -1;
+}
+.sc-loose__layer--front {
+	z-index: 5;
+}

@@ -141,6 +141,8 @@
 			}
 			list = el.querySelectorAll('.upw-hs-panel');
 			if (list.length) {
+				i = activeIndex(list, 'upw-hs-at'); // Snap: the panel it is gliding to
+				if (i >= 0) return i;
 				var cx = vwOf() / 2, best = 0, bd = Infinity;
 				for (i = 0; i < list.length; i++) {
 					var r = list[i].getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - cx);
@@ -218,7 +220,7 @@
 		function frame() {
 			var y = scrollYOf();
 			if (y === lastY && !dirty) return;
-			lastY = y; dirty = false;
+			dirty = y !== lastY; lastY = y; // one more look after the scroll stops: the panels may move after this in the same frame
 			update();
 		}
 		window.addEventListener('resize', function () { dirty = true; }, { passive: true });
