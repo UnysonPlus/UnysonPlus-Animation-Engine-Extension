@@ -117,6 +117,15 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 				? count( $cfg['frames'] ) >= 2
 				: ( ( $src === 'sequence' ) ? $cfg['pattern'] !== '' : $cfg['url'] !== '' );
 			if ( $has_media ) {
+				if ( $cfg['type'] === 'sequence' ) {
+					upw_anim_frames_handle( 'scrollytelling' ); // the shared loader for picture sequences
+					// A lighter set for phones. A zip that cannot be read is simply not used: phones then get the main frames.
+					$phone_id = isset( $bo['phone_frames']['attachment_id'] ) ? (int) $bo['phone_frames']['attachment_id'] : 0;
+					$phone    = $phone_id ? upw_frame_zip_frames( $phone_id ) : array();
+					if ( is_array( $phone ) && count( $phone ) >= 2 ) {
+						$cfg['phone'] = $phone;
+					}
+				}
 				// base64 — quote-free, so it survives the wrapper printer's own escaping.
 				$attr['data-story-backdrop'] = base64_encode( wp_json_encode( $cfg ) );
 				// A backdrop is almost always photographic/dark — so scene copy defaults to a

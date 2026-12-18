@@ -6,10 +6,12 @@
  * you scroll through it; "inview" mode advances as the element passes the viewport. Frames are
  * drawn with cover/contain fit. Reduced motion → a single static frame, no scrubbing.
  *
- * Loading is gradual: the picture needed now first, then (once the element is near the screen) every 16th,
- * 8th, 4th … so scrubbing works early. Pictures stay compressed in memory and only the ones around the
- * current frame are decoded, ahead of time and off the main thread. A second, lighter set can serve phones.
+ * Loading is gradual (the shared loader, static/js/upw-frames.js). A second, lighter set can serve phones.
  * "Smooth" (scroll modes) eases to the scroll position and blends the two neighbouring pictures.
+ *
+ * "arrive" mode: pinned like "pin"; the first part plays once by itself, the rest sways while nobody scrolls, and
+ * scrolling takes the entrance back. The container around the element is told how far it is: --seq-play, --seq-scroll
+ * (0 to 1) and the class is-seq-arrived; a link to #replay in it plays the entrance again.
  *
  * Rides the shared frame scheduler (window.upwAnimRaf) and reads scroll position through the shared
  * window.upwScrollProgress helper, so it stays in lockstep with smooth scroll and the other scroll
@@ -21,6 +23,8 @@
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   var cfg = window.upwSeqCfg || {};
   function ready(fn) { document.readyState !== 'loading' ? fn() : document.addEventListener('DOMContentLoaded', fn); }
+  var editing = /[?&]fw-live-editor(-frame)?=/.test(location.search); // the Live Editor: no entrance, no sway
+  function smooth01(a, b, x) { x = clamp((x - a) / (b - a || 1), 0, 1); return x * x * (3 - 2 * x); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
   function run() {
@@ -43,64 +47,26 @@
       var reverse = el.getAttribute('data-seq-dir') === 'reverse';
       var canvas = el.querySelector('.sc-seq__canvas'); if (!canvas) return;
       var ctx = canvas.getContext('2d');
-      var host = mode === 'pin' ? (el.querySelector('.sc-seq__pin') || el) : el;
+      var arrive = null; if (mode === 'arrive') { try { arrive = JSON.parse(el.getAttribute('data-seq-arrive')); } catch (e) {} if (!arrive) { mode = 'pin'; } }
+      var host = mode === 'pin' || arrive ? (el.querySelector('.sc-seq__pin') || el) : el;
       var n = frames.length, smooth = el.getAttribute('data-seq-smooth') === 'yes' && (mode === 'pin' || mode === 'inview');
       var round = mode === 'auto' || (mode === 'drag' && el.getAttribute('data-seq-wrap') !== 'no'); // the last picture is next to the first
       var still = REDUCE && mode !== 'drag', stillAt = el.getAttribute('data-seq-still');
+      var endAt = arrive ? Math.round(arrive.end * (n - 1)) : n - 1; // the last picture of the entrance
+      if (arrive && editing) { still = true; }
       var want = 0, shown = '', cw = 0, ch = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
 
-      /* --- pictures: raw[i] = downloaded, still compressed; pic[i] = ready to draw --- */
-      var AHEAD = 14, raw = {}, pic = {}, busy = {}, asked = {}, centre = -1;
-      var canDecode = typeof window.createImageBitmap === 'function' && typeof window.fetch === 'function';
-      function sameOrigin(src) { try { return new URL(src, location.href).origin === location.origin; } catch (e) { return false; } }
-      function gap(i) { var d = Math.abs(i - centre); return round ? Math.min(d, n - d) : d; }
-      function nearest(set, i) { for (var d = 0; d < n; d++) { var a = i - d, b = i + d; if (round) { a = (a + n) % n; b = b % n; } if (set[a]) return a; if (set[b]) return b; } return -1; }
-      function arrived(i, p) { busy[i] = 0; pic[i] = p; tidy(); paint(); }
-      function plain(i, done) { // <img>: another site's pictures, or a browser without createImageBitmap
-        var im = new Image(); im.decoding = 'async';
-        im.onload = function () { arrived(i, im); if (done) done(); };
-        im.onerror = function () { busy[i] = 0; if (done) done(); };
-        im.src = frames[i];
+      // The pictures: gradual loading, decoding around the current one (static/js/upw-frames.js).
+      var film = window.upwFrames({ el: el, frames: frames, round: round, still: still, order: arrive ? entranceOrder() : null, paint: function () { paint(); } }), pic = film.pic;
+
+      // The entrance first, every second picture of it, so it can start early; then the ones between; then the sway.
+      function entranceOrder() {
+        var list = [], i;
+        for (i = 0; i < n; i += 2) { list.push(at(i)); }
+        for (i = 1; i < n; i += 2) { list.push(at(i)); }
+        return list;
       }
-      function decode(i) {
-        if (!raw[i] || pic[i] || busy[i]) return;
-        busy[i] = 1;
-        window.createImageBitmap(raw[i]).then(function (b) { arrived(i, b); }, function () { raw[i] = null; plain(i); });
-      }
-      function load(i, done) {
-        if (!canDecode || !sameOrigin(frames[i])) { plain(i, done); return; }
-        window.fetch(frames[i]).then(function (r) { if (!r.ok) throw r.status; return r.blob(); }).then(function (b) {
-          raw[i] = b;
-          if (gap(i) <= AHEAD || nearest(pic, centre) < 0) { decode(i); }
-          done();
-        }).catch(function () { plain(i, done); });
-      }
-      // Decode around the current picture, let go of the far ones (always keeping something to show).
-      function focus(i) {
-        if (i === centre) return;
-        centre = i;
-        var any = false;
-        for (var d = 0; d <= AHEAD; d++) { [i + d, i - d].forEach(function (k) { if (round) { k = (k + n) % n; } if (raw[k] || pic[k]) { any = true; decode(k); } }); }
-        if (!any) { var r = nearest(raw, i); if (r >= 0) decode(r); }
-        tidy();
-      }
-      function tidy() {
-        var keep = nearest(pic, centre);
-        for (var k in pic) { if (pic[k] && pic[k].close && +k !== keep && gap(+k) > AHEAD + 4) { pic[k].close(); delete pic[k]; } }
-      }
-      function loadAll(first) {
-        var order = [];
-        function add(i) { if (i >= 0 && i < n && !asked[i]) { asked[i] = 1; order.push(i); } }
-        add(first);
-        function next() { if (order.length) { load(order.shift(), next); } }
-        next();
-        if (still) return; // one picture is all a visitor who asked for less motion needs
-        function rest() { add(n - 1); [16, 8, 4, 2, 1].forEach(function (s) { for (var i = 0; i < n; i += s) add(i); }); for (var k = 0; k < 6; k++) next(); }
-        if ('IntersectionObserver' in window) {
-          var io = new IntersectionObserver(function (en) { if (en.some(function (e) { return e.isIntersecting; })) { io.disconnect(); rest(); } }, { rootMargin: '200% 0px' });
-          io.observe(el);
-        } else { rest(); }
-      }
+      function at(i) { return reverse ? n - 1 - i : i; }
 
       function resize() {
         var w = Math.max(1, host.clientWidth || host.getBoundingClientRect().width), h = Math.max(1, host.clientHeight || host.getBoundingClientRect().height);
@@ -122,7 +88,7 @@
       function paint() {
         var i = Math.floor(want), f = Math.round((want - i) * 20) / 20;
         if (f === 1) { i++; f = 0; }
-        if (!pic[i] || (f && !pic[i + 1])) { i = nearest(pic, Math.min(n - 1, Math.round(want))); f = 0; if (i < 0) return; }
+        if (!pic[i] || (f && !pic[i + 1])) { i = film.nearest(Math.min(n - 1, Math.round(want))); f = 0; if (i < 0) return; }
         var key = i + ':' + f;
         if (key === shown) return;
         shown = key;
@@ -131,16 +97,16 @@
         if (f) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = f; put(pic[i + 1]); ctx.globalCompositeOperation = 'source-over'; } // adds up to exactly one picture, see-through parts included
         ctx.globalAlpha = 1;
       }
-      function draw(p) { want = clamp(p, 0, n - 1); focus(Math.round(want)); paint(); }
+      function draw(p) { want = clamp(p, 0, n - 1); film.focus(Math.round(want)); paint(); }
 
       function progress() {
         if (typeof window.upwScrollProgress === 'function') {
-          return mode === 'pin'
+          return mode === 'pin' || arrive
             ? window.upwScrollProgress(el, { pin: true, stageH: window.innerHeight || 1, align: 'top' })
             : window.upwScrollProgress(host, {});
         }
         var vh = window.innerHeight || 1;
-        if (mode === 'pin') { var r = el.getBoundingClientRect(), dist = r.height - vh; return dist <= 0 ? 0 : clamp(-r.top / dist, 0, 1); }
+        if (mode === 'pin' || arrive) { var r = el.getBoundingClientRect(), dist = r.height - vh; return dist <= 0 ? 0 : clamp(-r.top / dist, 0, 1); }
         var r2 = host.getBoundingClientRect(); return clamp((vh - r2.top) / (vh + r2.height), 0, 1);
       }
       // Autoplay + Drag to turn: driven by time or by the pointer instead of the scroll.
@@ -167,6 +133,25 @@
         // Drag to turn: one full drag across the element = one pass through the frames, with a little
         // momentum after letting go; arrow keys step a frame (Shift: ten).
         var wrap = el.getAttribute('data-seq-wrap') !== 'no', down = false, x0 = 0, p0 = 0, vel = 0, lastX = 0, lastT = 0, coast = false;
+        // Also turn with the scroll: about a third of a turn while the element crosses the screen, added to the drag.
+        if (el.getAttribute('data-seq-turn') === 'yes' && !REDUCE) {
+          var turned = turnAt(), owed = 0, lt = 0;
+          setPos(turned);
+          window.upwAnimRaf.add(function (now) {
+            var dt = Math.min(50, now - lt || 16); lt = now;
+            if (!seen) { return; }
+            var t = turnAt();
+            if (!down) { owed += t - turned; }
+            turned = t;
+            if (!owed) { return; }
+            var step = Math.abs(owed) < 0.02 ? owed : owed * (1 - Math.exp(-dt / 120));
+            owed -= step; p0 += step; setPos(pos + step);
+          });
+        }
+        function turnAt() {
+          var r = el.getBoundingClientRect(), vh = window.innerHeight || 1;
+          return clamp(1 - (r.top + r.height / 2) / vh, -0.3, 1.3) * n * 0.36;
+        }
         function setPos(p) {
           pos = wrap ? ((p % n) + n) % n : clamp(p, 0, n - 1);
           var i = Math.round(pos) % n; if (reverse) { i = n - 1 - i; }
@@ -205,19 +190,89 @@
         });
       }
 
+      // Play on arrival, then follow the scroll.
+      function arrival() {
+        var box = el.parentNode, pos = 0, goal = 0, play = -1, seen = true, gone = false, t0 = 0, last = 0, born = performance.now();
+        var rest = n - 1 - endAt, mx = 0, moved = false, queue = entranceOrder().slice(0, 26), told = {};
+        function tell(k, v) { v = Math.round(v * 1000) / 1000; if (told[k] !== v) { told[k] = v; box.style.setProperty(k, v); } }
+        function finish(now) { play = endAt; t0 = now; box.classList.add('is-seq-arrived'); }
+        function show(p) { draw(reverse ? n - 1 - p : p); }
+        canvas.style.transformOrigin = arrive.x + '% ' + arrive.y + '%';
+        if (arrive.lean && window.matchMedia && window.matchMedia('(hover: hover)').matches) {
+          window.addEventListener('pointermove', function (e) { mx = e.clientX / (window.innerWidth || 1) - 0.5; moved = true; }, { passive: true });
+        }
+        if ('IntersectionObserver' in window) { new IntersectionObserver(function (en) { seen = en[en.length - 1].isIntersecting; if (seen) { gone = false; } }).observe(el); }
+        box.addEventListener('click', function (e) {
+          var a = e.target.closest && e.target.closest('a[href$="#replay"]');
+          if (!a || !box.contains(a)) { return; }
+          e.preventDefault();
+          var y = el.getBoundingClientRect().top + (window.pageYOffset || 0);
+          if (y < (window.innerHeight || 1) / 2) { y = 0; }
+          if (window.__upwLenis && typeof window.__upwLenis.scrollTo === 'function') { window.__upwLenis.scrollTo(y, { immediate: true, force: true }); }
+          else { window.scrollTo({ top: y, behavior: 'instant' }); }
+          box.classList.remove('is-seq-arrived');
+          play = pos = goal = 0;
+        });
+        window.upwAnimRaf.add(function (now) {
+          var dt = Math.min(50, now - last || 16); last = now;
+          if (gone) { return; }
+          if (!seen) { gone = true; } // one more turn, so the values stop at their ends
+          var q = progress(), hard = false, r;
+          if (play < 0 && q <= 0.01) {
+            r = el.getBoundingClientRect();
+            if (r.top < (window.innerHeight || 1) * 0.6) {
+              var here = queue.every(function (i) { return film.has(i); });
+              if (here || (now - born > 6000 && film.nearest(0) >= 0)) { play = 0; }
+            } else { born = now; }
+          }
+          if (q > 0.01 && play < endAt) { finish(now); } // scrolling on before it is over: it is over
+          if (play >= 0 && play < endAt) {
+            play = Math.min(endAt, play + dt * arrive.fps / 1000); goal = play; hard = true;
+            if (play >= endAt) { finish(now); }
+          } else if (play >= endAt) {
+            if (q > 0.01) { goal = Math.round(endAt * (1 - (1 - arrive.rewind) * smooth01(0, 0.8, q))); t0 = now; }
+            else {
+              var w = (now - t0) / 1000, ease = Math.min(1, w / 2.5), by = 0;
+              if (arrive.sway) { by = rest / 2 * (1 - Math.cos(w * 2 * Math.PI / arrive.sway)); }
+              else if (arrive.lean && moved) { by = rest / 2 * ease; }
+              if (arrive.lean) { by += mx * rest * 0.54 * ease; }
+              goal = endAt + clamp(by, 0, rest);
+            }
+          }
+          if (pos !== goal) {
+            pos = hard ? goal : pos + (goal - pos) * (1 - Math.exp(-dt / 120));
+            if (Math.abs(goal - pos) < 0.04) { pos = goal; }
+            show(hard ? Math.round(pos) : pos);
+          }
+          tell('--seq-play', play < 0 ? 0 : play / endAt);
+          tell('--seq-scroll', q);
+          if (told.q !== q) {
+            told.q = q;
+            canvas.style.transform = arrive.grow > 1 && q > 0 ? 'scale(' + (1 + (arrive.grow - 1) * smooth01(0.1, 0.75, q)).toFixed(4) + ')' : '';
+            canvas.style.opacity = arrive.to > arrive.from ? (1 - smooth01(arrive.from, arrive.to, q)).toFixed(3) : '';
+          }
+        });
+      }
+
       function indexFor() { var i = Math.round(progress() * (n - 1)); return reverse ? (n - 1 - i) : i; }
       function startAt() {
-        if (still && stillAt) { var i = stillAt === 'last' ? n - 1 : (stillAt === 'middle' ? Math.floor((n - 1) / 2) : 0); return reverse ? n - 1 - i : i; }
+        if (arrive && !still) { return at(0); }
+        if (still && (stillAt || arrive)) { var i = stillAt === 'entrance' || !stillAt ? endAt : stillAt === 'last' ? n - 1 : (stillAt === 'middle' ? Math.floor((n - 1) / 2) : 0); return reverse ? n - 1 - i : i; }
         return mode === 'auto' || mode === 'drag' ? 0 : indexFor();
       }
 
       var lastY = -1, pos = startAt(), goal = pos, lastT = 0;
       resize();
       draw(pos);
-      loadAll(pos);
+      film.load(pos);
       window.addEventListener('resize', function () { resize(); lastY = -1; paint(); }, { passive: true });
       if (mode === 'auto' || mode === 'drag') { playOrDrag(); return; }
+      if (arrive && still) { // nothing moves: the finished picture, and nothing to play again
+        el.parentNode.classList.add('is-seq-arrived');
+        if (!editing) { Array.prototype.forEach.call(el.parentNode.querySelectorAll('a[href$="#replay"]'), function (a) { a.hidden = true; }); }
+      }
       if (still) return; // static frame only
+      if (arrive) { arrival(); return; }
 
       // Ride the shared frame scheduler — redraw only when the scroll position changed (cheap when
       // idle, frame-synced with smooth scroll). The scheduler is this script's dependency.
@@ -234,6 +289,12 @@
     }
   }
   ready(run);
+  // The Live Editor replaces an element's markup without telling anyone.
+  if (editing && window.MutationObserver) {
+    ready(function () {
+      var t; new MutationObserver(function () { clearTimeout(t); t = setTimeout(run, 60); }).observe(document.body, { childList: true, subtree: true });
+    });
+  }
 
   /* Re-init hook for surfaces that insert this element's markup after page load (the
      block editor's preview, the Elementor editor's re-renders): they call every

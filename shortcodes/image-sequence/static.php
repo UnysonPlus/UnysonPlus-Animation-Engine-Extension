@@ -19,6 +19,7 @@ wp_enqueue_style( 'fw-shortcode-image-sequence', $base . '/static/css/image-sequ
 // Depend on the shared frame scheduler (window.upwAnimRaf + upwScrollProgress + upwReduceMotion): the
 // runtime rides the one ordered tick and reads scroll progress through the shared helper.
 $raf_dep = function_exists( 'upw_anim_raf_handle' ) ? array( upw_anim_raf_handle() ) : array();
+$raf_dep[] = upw_anim_frames_handle(); // the shared loader for picture sequences
 wp_enqueue_script( 'fw-shortcode-image-sequence', $base . '/static/js/image-sequence.js', $raf_dep, $js_ver, true );
 
 $cfg = array(

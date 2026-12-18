@@ -26,6 +26,15 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 			return array( 'type' => 'slider', 'label' => $label, 'desc' => $desc, 'value' => $val, 'properties' => array( 'min' => $min, 'max' => $max, 'step' => $step ) );
 		};
 
+		// A second, lighter film for phones (the same option the Image Sequence element has).
+		$phone_frames = array(
+			'label'       => __( 'Lighter frames for phones', 'fw' ),
+			'desc'        => __( 'Optional. A .zip of the same sequence, with smaller or fewer pictures. Phones load this one instead, so the page stays light there. Empty = phones use the frames above.', 'fw' ),
+			'type'        => 'upload',
+			'images_only' => false,
+			'files_ext'   => array( 'zip' ),
+		);
+
 		// One shared options group for every style.
 		$opts = array(
 			'layout' => array(
@@ -81,6 +90,7 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 							'images_only' => true,
 						),
 						'fit' => array( 'type' => 'select', 'label' => __( 'Fit', 'fw' ), 'value' => 'cover', 'choices' => array( 'cover' => __( 'Cover', 'fw' ), 'contain' => __( 'Contain', 'fw' ) ) ),
+						'phone_frames' => $phone_frames,
 					),
 					'sequence' => array(
 						'url_pattern' => array(
@@ -93,6 +103,7 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 						'start' => array( 'type' => 'text', 'label' => __( 'First frame number', 'fw' ), 'value' => '0' ),
 						'pad'   => array( 'type' => 'text', 'label' => __( 'Zero-pad digits', 'fw' ), 'desc' => __( '0 = none; 4 makes frame 7 load as 0007.', 'fw' ), 'value' => '0' ),
 						'fit'   => array( 'type' => 'select', 'label' => __( 'Fit', 'fw' ), 'value' => 'cover', 'choices' => array( 'cover' => __( 'Cover', 'fw' ), 'contain' => __( 'Contain', 'fw' ) ) ),
+						'phone_frames' => $phone_frames,
 					),
 					'video' => array(
 						'video_file' => array( 'type' => 'upload', 'label' => __( 'Video file', 'fw' ), 'images_only' => false ),

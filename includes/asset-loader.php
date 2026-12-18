@@ -140,6 +140,32 @@ if ( ! function_exists( 'upw_anim_split_handle' ) ) :
 	}
 endif;
 
+if ( ! function_exists( 'upw_anim_frames_handle' ) ) :
+	/**
+	 * Register + enqueue the shared loader for picture sequences (static/js/upw-frames.js, window.upwFrames) and
+	 * return its handle. With $module, that module's scripts depend on it on this page.
+	 */
+	function upw_anim_frames_handle( $module = '' ) {
+		$h   = 'upw-frames';
+		$ext = function_exists( 'fw_ext' ) ? fw_ext( 'animation-engine' ) : null;
+		if ( ! $ext ) {
+			return $h;
+		}
+		if ( ! wp_script_is( $h, 'registered' ) ) {
+			$abs = $ext->get_declared_path( '/static/js/upw-frames.js' );
+			wp_register_script( $h, fw_min_uri( $ext->get_declared_URI( '/static/js/upw-frames.js' ) ), array(), upw_anim_asset_ver( $ext->manifest->get_version(), $abs ), true );
+		}
+		wp_enqueue_script( $h );
+		if ( $module ) {
+			$r =& upw_anim_asset_registry();
+			if ( isset( $r['modules'][ $module ] ) && ! in_array( $h, $r['modules'][ $module ]['js_deps'], true ) ) {
+				$r['modules'][ $module ]['js_deps'][] = $h;
+			}
+		}
+		return $h;
+	}
+endif;
+
 if ( ! function_exists( 'upw_anim_use_asset' ) ) :
 	/** Record that $module used $style on this request → its partial(s) get enqueued. */
 	function upw_anim_use_asset( $module, $style ) {

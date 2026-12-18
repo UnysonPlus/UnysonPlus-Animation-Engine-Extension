@@ -1,0 +1,15 @@
+/* Scroll Counter. The number is written in the page; the script keeps it in step with the scroll. */
+.sc-count { margin: 0; line-height: 1; }
+.sc-count__num { white-space: nowrap; }
+/* Every digit the same width, so a counting number does not shake: tabular figures, and a box as wide as the font's
+   widest digit (measured by the script) for fonts without them. */
+.sc-count--even .sc-count__num { font-variant-numeric: tabular-nums; }
+.sc-count--even .sc-count__d { display: inline-block; width: var(--count-dw, .6em); text-align: center; }
+.sc-count--even .sc-count__c { display: inline-block; text-align: center; }
+/* The size: grows and shrinks with the window, the set size at 1440 px wide. */
+.sc-count--sized .sc-count__num { font-size: clamp(calc(var(--count-size) * .36px), calc(var(--count-size) / 14.4 * 1vw), calc(var(--count-size) * 1px)); }
+@media (max-width: 767px) {
+	.sc-count--sized .sc-count__num { font-size: min(calc(var(--count-size-phone, var(--count-size)) * 1px), calc(var(--count-size-phone, var(--count-size)) / 3.9 * 1vw)); }
+}
+/* Shown only for part of the way: hidden until the script places it, so it never shows in the wrong place. */
+.sc-count--fades { opacity: 0; }
