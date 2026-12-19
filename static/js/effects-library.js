@@ -42,6 +42,26 @@
 		return shortcodes( items ).every( function ( sc ) { return ! reg || !! reg[ sc ]; } );
 	}
 
+	function find( id ) { return DATA.effects.filter( function ( e ) { return e.id === id; } )[ 0 ]; }
+
+	/**
+	 * For the Library's Shortcodes tab, which shows the effects under the elements that make them. It sets
+	 * window.upwShortcodesHasEffects, and then this file adds no tab of its own.
+	 *   upwEffects.available( builder, id )  true when every element the effect uses is on this site
+	 *   upwEffects.add( builder, id )        adds it to the end of the page; false when it can't
+	 */
+	window.upwEffects = {
+		available: function ( builder, id ) {
+			var e = find( id );
+			return !! ( builder && e && available( builder, e ) );
+		},
+		add: function ( builder, id ) {
+			if ( ! window.upwEffects.available( builder, id ) ) { return false; }
+			builder.rootItems.add( freshTree( find( id ).items ) );
+			return true;
+		}
+	};
+
 	function card( e ) {
 		var media = e.preview
 			? '<video class="upw-fxl__vid" muted loop playsinline preload="none"' + ( e.poster ? ' poster="' + esc( e.poster ) + '"' : '' ) + ' src="' + esc( e.preview ) + '"></video>'
@@ -149,10 +169,8 @@
 
 		var toastTimer;
 		$ov.on( 'click', '.upw-fxl__add', function () {
-			var id = $( this ).closest( '.upw-fxl__card' ).data( 'id' );
-			var e = DATA.effects.filter( function ( x ) { return x.id === id; } )[ 0 ];
-			if ( ! e || ! e.items ) { return; }
-			builder.rootItems.add( freshTree( e.items ) );
+			var e = find( $( this ).closest( '.upw-fxl__card' ).attr( 'data-id' ) );
+			if ( ! e || ! window.upwEffects.add( builder, e.id ) ) { return; }
 			$ov.find( '.upw-fxl__toast' ).text( e.title + ': ' + T.added ).addClass( 'is-on' );
 			clearTimeout( toastTimer );
 			toastTimer = setTimeout( function () { $ov.find( '.upw-fxl__toast' ).removeClass( 'is-on' ); }, 2600 );
@@ -181,7 +199,7 @@
 
 	$( document.body ).on( 'fw:option-type:builder:init', function ( ev, data ) {
 		if ( ! data || ! data.builder || data.builder.get( 'type' ) !== 'page-builder' || ! data.$headerTools ) { return; }
-		if ( window.upwLibrary && addTab( data ) ) { return; }
+		if ( window.upwLibrary && ( window.upwShortcodesHasEffects || addTab( data ) ) ) { return; }
 		setTimeout( function () {
 			if ( data.$headerTools.find( '.upw-fxl-open' ).length ) { return; }
 			var $btn = $( '<a href="#" class="upw-fxl-open"><span class="dashicons dashicons-star-filled" aria-hidden="true"></span> ' + esc( T.button ) + '</a>' );

@@ -40,6 +40,10 @@ class FW_Extension_Animation_Engine extends FW_Extension {
 		// Shared module helpers (upw_anim_slider, …) — before the modules so their settings can use them.
 		require_once dirname( __FILE__ ) . '/includes/module-helpers.php';
 
+		// Elements that moved to the Shortcodes Library: keep the ones this site uses (before the shortcodes load).
+		require_once dirname( __FILE__ ) . '/includes/moved-elements.php';
+		upw_anim_hand_over_elements();
+
 		// Reveal Packs — clutter-free asset store for Interactive Reveal / Image Sequence.
 		require_once dirname( __FILE__ ) . '/includes/reveal-packs.php';
 
