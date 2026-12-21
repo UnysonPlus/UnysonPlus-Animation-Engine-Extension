@@ -169,6 +169,39 @@ add_filter( 'sc_needs_wrapper', function ( $needs, $atts ) {
 	return ( isset( $s['mode'] ) && in_array( $s['mode'], upw_scrollytelling_style_keys(), true ) );
 }, 10, 2 );
 
+/* 3b) A Stage is set up before the first paint. The core script is deferred, and until it ran the scenes were
+ *     ordinary columns: moving them into the pinned stage made the browser draw the first scene a second time,
+ *     which it reports as a later "largest paint" for the same headline or picture. A small inline script right
+ *     after the host does the layout part at once (static/js/stage-early.js); the core then finds the stage. */
+add_filter( 'do_shortcode_tag', function ( $output, $tag = '' ) {
+	if ( ! is_string( $output ) || false === strpos( $output, 'data-story-layout="stage"' ) || ! upw_scrollytelling_enabled() ) {
+		return $output;
+	}
+	// Only the host's own output: its first tag carries the attribute (a wrapper around a host does not).
+	if ( ! preg_match( '#^\s*<[a-z][a-z0-9]*\b[^>]*\bdata-story-layout="stage"#i', $output ) ) {
+		return $output;
+	}
+	if ( is_admin() || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() ) {
+		return $output;
+	}
+	/** @param bool $early Whether the Stage layout is set up by an inline script before the first paint. */
+	if ( ! apply_filters( 'upw_scrollytelling_early_stage', true ) ) {
+		return $output;
+	}
+	static $js = null;
+	if ( null === $js ) {
+		$js   = '';
+		$file = UPW_SCROLLYTELLING_DIR . '/static/js/stage-early.min.js';
+		$raw  = is_readable( $file ) ? (string) file_get_contents( $file ) : '';
+		if ( '' !== $raw && false === strpos( $raw, '</' ) ) {
+			$reduce = ( ! function_exists( 'upw_anim_engine_setting' ) || upw_anim_engine_setting( 'respect_reduced_motion', 'yes' ) !== 'no' );
+			$mobile = ( function_exists( 'upw_anim_engine_setting' ) && upw_anim_engine_setting( 'disable_on_mobile', 'no' ) === 'yes' );
+			$js     = str_replace( array( '__REDUCE__', '__MOBILE__' ), array( $reduce ? 'true' : 'false', $mobile ? 'true' : 'false' ), trim( $raw ) );
+		}
+	}
+	return '' === $js ? $output : rtrim( $output ) . '<script data-upw-story-early>' . $js . '</script>';
+}, 20, 2 );
+
 /* 4) On-demand assets — the shared core + base CSS always ship when used; each style adds ONLY its
  *    own CSS partial (the 6 CSS-driven styles) and/or JS partial (parallax + pixelate). */
 if ( function_exists( 'upw_anim_register_assets' ) ) {

@@ -38,6 +38,13 @@
 		var flex = window.upwHostItems ? window.upwHostItems(el) : null;
 		if (flex) {
 			var box = flex.box;
+			// The stage may already stand: stage-early.js builds it before the first paint, so nothing is moved twice.
+			var pre = wrap ? box.querySelector(':scope > .upw-story-stage') : null;
+			if (pre) {
+				return { row: pre, cols: Array.prototype.filter.call(pre.children, function (c) {
+					return c.nodeType === 1 && /(^|\s)upw-story-scene(\s|$)/.test(c.className);
+				}), flex: true };
+			}
 			if (wrap && box === el && flex.items.length) {
 				box = document.createElement('div');
 				el.insertBefore(box, flex.items[0]);
