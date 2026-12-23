@@ -440,6 +440,71 @@
 	};
 
 	/*
+	 * Your Logo: the particles gather into a picture, scatter from the pointer and come together again. The picture is
+	 * read once (make): its see-through background, or a plain background the colour of its corners, is left out, and
+	 * each particle keeps the colour of its spot (or takes the theme ramp).
+	 */
+	FX.logo = {
+		make: function (s) {
+			var R = s.R, im = s.img;
+			s.p = [];
+			if (!im || !im.naturalWidth) { return; }
+			var k = Math.min(s.w * s.fit / im.naturalWidth, s.h * s.fit / im.naturalHeight), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+			var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), data;
+			c.width = w; c.height = h;
+			x.drawImage(im, 0, 0, w, h);
+			try { data = x.getImageData(0, 0, w, h).data; } catch (e) { s.el.classList.add('sc-ptcl--plain'); return; }
+			var at = function (X, Y) { return ((Y | 0) * w + (X | 0)) * 4; }, bg = null;
+			// A plain background: all four corners solid and the same colour.
+			var cs = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)];
+			if (cs.every(function (i) { return data[i + 3] > 200; })) {
+				var b0 = cs[0];
+				if (cs.every(function (i) { return Math.abs(data[i] - data[b0]) + Math.abs(data[i + 1] - data[b0 + 1]) + Math.abs(data[i + 2] - data[b0 + 2]) < 60; })) {
+					bg = [data[b0], data[b0 + 1], data[b0 + 2]];
+				}
+			}
+			var ink = function (i) {
+				if (data[i + 3] < 128) { return false; }
+				return !bg || Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]) > 70;
+			};
+			var inked = 0, i;
+			for (i = 0; i < data.length; i += 4) { if (ink(i)) { inked++; } }
+			if (!inked) { s.el.classList.add('sc-ptcl--plain'); return; }
+			var want = (s.small ? 1300 : 3000) * s.amount, step = Math.max(2.2, Math.sqrt(inked / Math.max(1, want)));
+			var ox = (s.w - w) / 2, oy = (s.h - h) / 2, spots = [];
+			s.step = step;
+			for (var Y = 0; Y < h; Y += step) {
+				for (var X = 0; X < w; X += step) {
+					i = at(X, Y);
+					if (ink(i)) { spots.push([ox + X + (R() - 0.5) * step * 0.4, oy + Y + (R() - 0.5) * step * 0.4, data[i], data[i + 1], data[i + 2]]); }
+				}
+			}
+			s.p = many(s, spots.length, function (n) {
+				var a = R() * TAU, far = 0.5 + R() * 0.8, q = spots[n] || [0, 0, 255, 255, 255];
+				return { X: q[0], Y: q[1], rgb: q[2] + ',' + q[3] + ',' + q[4], sx: s.w / 2 + Math.cos(a) * s.w * far, sy: s.h / 2 + Math.sin(a) * s.h * far, w: R() * TAU, c: R() };
+			});
+		},
+		draw: function (s, t) {
+			var n = s.p.length, gather = s.still ? 9 : s.seen * 0.9 * Math.max(0.2, s.speed), cache = s.ownDots || (s.ownDots = {});
+			for (var i = 0; i < n; i++) {
+				var p = s.p[i], g = clamp((gather - 0.15 - p.k * 0.7) / 1.1, 0, 1), e = 1 - Math.pow(1 - g, 4);
+				var X = p.sx + (p.X - p.sx) * e + Math.sin(t * 1.4 + p.w) * s.step * 0.1, Y = p.sy + (p.Y - p.sy) * e + Math.cos(t * 1.2 + p.w) * s.step * 0.1;
+				X += Math.sin(e * Math.PI) * 60 * (p.c - 0.5);
+				place(s, p, X, Y);
+				var alpha = Math.min(1, g * 4) * (0.8 + 0.2 * Math.sin(t * 2 + p.w * 5)) * (1 - s.out * 0.7);
+				if (s.own) {
+					if (alpha <= 0.01) { continue; }
+					var d = cache[p.rgb] || (cache[p.rgb] = dot(p.rgb, s.glow)), size = s.step * (s.glow ? 0.75 : 0.95) * s.size * (s.glow ? 3.4 : 1.2);
+					s.x.globalAlpha = alpha > 1 ? 1 : alpha;
+					s.x.drawImage(d, s.px - size / 2, s.py - size / 2, size, size);
+				} else {
+					stamp(s, s.px, s.py, s.step * (s.glow ? 0.75 : 0.95) * s.size, (p.X / s.w) * STEPS * 0.75 + p.c * 3, alpha);
+				}
+			}
+		}
+	};
+
+	/*
 	 * Light Path: a stream of light along a path down the element. Its head follows the scroll: it sits on the furthest
 	 * point of the path that is still above the middle of the screen, so the light leads the visitor down the page.
 	 * The path is sampled once (make) into points with their arc length; everything else is looked up on it.
@@ -667,6 +732,20 @@
 			}, { rootMargin: '80px' });
 			if (s.still) { go(); }
 		};
+		// Your Logo: the picture is loaded before the particles are made. One that cannot be read stays as the picture.
+		if (s.effect === 'logo') {
+			var plain = function () { el.classList.add('sc-ptcl--plain'); };
+			if (!s.logo) { plain(); return; }
+			var im = new Image();
+			im.decoding = 'async';
+			im.onload = function () {
+				s.img = im;
+				start();
+			};
+			im.onerror = plain;
+			im.src = s.logo;
+			return;
+		}
 		// Words: the theme's heading font, read from a real heading (added for a moment), and loaded before they are drawn.
 		if (s.effect === 'words') {
 			var font = function () {

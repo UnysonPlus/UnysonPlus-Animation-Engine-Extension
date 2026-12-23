@@ -17,7 +17,7 @@ if ( ! function_exists( 'sc_get' ) ) {
 if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 	/** Renders the Particle Effects element: a canvas layer plus its settings as JSON for particle-effects.js. */
 	function sc_particle_effects_render( $atts ) {
-		$effects = array( 'vortex', 'halo', 'dandelion', 'filaments', 'storm', 'embers', 'words', 'path' );
+		$effects = array( 'vortex', 'halo', 'dandelion', 'filaments', 'storm', 'embers', 'words', 'path', 'logo' );
 		$effect  = (string) sc_get( 'effect/style', $atts, 'vortex' );
 		if ( ! in_array( $effect, $effects, true ) ) { $effect = 'vortex'; }
 
@@ -49,6 +49,7 @@ if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 
 		$p    = 'effect/' . $effect . '/';
 		$text = '';
+		$logo = null;
 		switch ( $effect ) {
 			case 'vortex':
 				$config += array( 'arms' => (int) $num( $p . 'arms', 3, 1, 8 ), 'inflow' => $num( $p . 'inflow', 0.5, 0, 1 ), 'tilt' => $num( $p . 'tilt', 58, 0, 85 ) );
@@ -93,6 +94,20 @@ if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 				);
 				if ( $config['shape'] === 'custom' && $config['d'] === '' ) { $config['shape'] = 'wave'; }
 				break;
+			case 'logo':
+				$pic  = (array) sc_get( $p . 'picture', $atts, array() );
+				$pid  = (int) ( $pic['attachment_id'] ?? 0 );
+				$src  = $pid ? wp_get_attachment_image_url( $pid, 'large' ) : '';
+				if ( ! $src && ! empty( $pic['url'] ) ) { $src = $pic['url']; }
+				$alt  = trim( (string) sc_get( $p . 'alt', $atts, '' ) );
+				if ( '' === $alt && $pid ) { $alt = trim( (string) get_post_meta( $pid, '_wp_attachment_image_alt', true ) ); }
+				$logo = array( 'src' => $src ? esc_url_raw( $src ) : '', 'alt' => $alt );
+				$config += array(
+					'logo'    => $logo['src'],
+					'fit'     => $num( $p . 'fit', 70, 30, 95 ) / 100,
+					'own'     => sc_get( $p . 'colours', $atts, 'own' ) !== 'theme',
+				);
+				break;
 			case 'words':
 				$text   = trim( wp_strip_all_tags( (string) sc_get( $p . 'text', $atts, __( 'Hello', 'fw' ) ) ) );
 				$weight = (string) sc_get( $p . 'weight', $atts, '800' );
@@ -129,6 +144,8 @@ if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 			. '<canvas class="sc-ptcl__canvas" aria-hidden="true"></canvas>'
 			// The words as real text: for screen readers, search engines, and a page without JavaScript.
 			. ( $text !== '' ? '<span class="sc-ptcl__text">' . nl2br( esc_html( $text ) ) . '</span>' : '' )
+			// The logo as a real picture: for screen readers, and shown as it is without JavaScript.
+			. ( $logo && $logo['src'] !== '' ? '<img class="sc-ptcl__logo" src="' . esc_url( $logo['src'] ) . '" alt="' . esc_attr( $logo['alt'] ) . '" style="--ptcl-fit:' . esc_attr( (string) round( $config['fit'] * 100 ) ) . '%" decoding="async">' : '' )
 			. '</div>';
 	}
 }

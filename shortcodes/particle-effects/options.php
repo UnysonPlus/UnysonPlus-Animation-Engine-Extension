@@ -52,6 +52,7 @@ $options = array(
 									'storm'     => $ptcl_tile( 'storm', __( 'Image Storm', 'fw' ) ),
 									'embers'    => $ptcl_tile( 'embers', __( 'Embers', 'fw' ) ),
 									'words'     => $ptcl_tile( 'words', __( 'Words', 'fw' ) ),
+									'logo'      => $ptcl_tile( 'logo', __( 'Your Logo', 'fw' ) ),
 									'path'      => $ptcl_tile( 'path', __( 'Light Path', 'fw' ) ),
 								),
 							),
@@ -131,6 +132,26 @@ $options = array(
 									'value'        => 'yes',
 									'left-choice'  => array( 'value' => 'no', 'label' => __( 'No', 'fw' ) ),
 									'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+								),
+							),
+							'logo'      => array(
+								'picture' => array(
+									'type'        => 'upload',
+									'label'       => __( 'Logo or picture', 'fw' ),
+									'desc'        => __( 'A logo on a see-through background (PNG or SVG) works best. On a plain background, the background colour is left out. Use one from your own Media Library: a picture from another site cannot be read.', 'fw' ),
+									'images_only' => true,
+								),
+								'alt'     => array(
+									'type'  => 'text',
+									'label' => __( 'Its alt text', 'fw' ),
+									'desc'  => __( 'Read by screen readers. Empty = the alt text from the Media Library.', 'fw' ),
+								),
+								'fit'     => $ptcl_slider( __( 'Size (%)', 'fw' ), 70, 30, 95, 1, __( 'How much of the space it fills.', 'fw' ) ),
+								'colours' => array(
+									'type'    => 'select',
+									'label'   => __( 'Colours', 'fw' ),
+									'value'   => 'own',
+									'choices' => array( 'own' => __( 'The picture\'s own colours', 'fw' ), 'theme' => __( 'Colors 1 to 3 (Style tab)', 'fw' ) ),
 								),
 							),
 							'words'     => array(

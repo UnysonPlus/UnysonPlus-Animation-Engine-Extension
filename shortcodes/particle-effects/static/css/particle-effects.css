@@ -38,6 +38,22 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
+/* Your Logo: the picture itself until the particles are drawn (and for good, without JavaScript), then for screen readers only. */
+.sc-ptcl__logo {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: auto;
+	height: auto;
+	max-width: var(--ptcl-fit, 70%);
+	max-height: var(--ptcl-fit, 70%);
+	transform: translate(-50%, -50%);
+	object-fit: contain;
+}
+.sc-ptcl--ready:not(.sc-ptcl--plain) .sc-ptcl__logo {
+	opacity: 0;
+	pointer-events: none;
+}
 /* Behind a section: the runtime makes this a direct child of the <section>. */
 .sc-ptcl-host {
 	position: relative;
