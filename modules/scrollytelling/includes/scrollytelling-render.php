@@ -125,6 +125,19 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 					$phone    = $phone_id ? upw_frame_zip_frames( $phone_id ) : array();
 					if ( is_array( $phone ) && count( $phone ) >= 2 ) {
 						$cfg['phone'] = $phone;
+						// Unpacked frames all have their own names: find the run of copies of the last one at the end
+						// (the film's rest), so elements that act "at the last picture" act through all of it.
+						$dir   = upw_frame_zip_dir( $phone_id );
+						$path  = function ( $u ) use ( $dir ) { return $dir['path'] . '/' . basename( (string) wp_parse_url( $u, PHP_URL_PATH ) ); };
+						$last  = $path( end( $phone ) );
+						$hash  = is_file( $last ) ? md5_file( $last ) : '';
+						$rest  = count( $phone ) - 1;
+						while ( $hash && $rest > 0 && is_file( $path( $phone[ $rest - 1 ] ) ) && filesize( $path( $phone[ $rest - 1 ] ) ) === filesize( $last ) && md5_file( $path( $phone[ $rest - 1 ] ) ) === $hash ) {
+							$rest--;
+						}
+						if ( $rest < count( $phone ) - 1 ) {
+							$cfg['phoneRest'] = $rest;
+						}
 					}
 				}
 				// base64 — quote-free, so it survives the wrapper printer's own escaping.
