@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 78" role="img" aria-label="Mist (WebGL)">
+  <style>
+    .mso{animation:mso 3s ease-in-out infinite;transform-origin:56px 40px}
+    @keyframes mso{0%,12%{transform:scale(0);opacity:0}20%{opacity:1}62%{transform:scale(1.25);opacity:1}88%,100%{transform:scale(1.6);opacity:0}}
+    .msb{animation:msb 3s ease-in-out infinite;transform-origin:56px 40px}
+    @keyframes msb{0%,22%{transform:scale(0)}70%,100%{transform:scale(1.4)}}
+  </style>
+  <defs><clipPath id="ms"><rect x="40" y="10" width="52" height="44" rx="5"/></clipPath></defs>
+  <g clip-path="url(#ms)">
+    <rect x="40" y="10" width="52" height="44" fill="#7b90ff"/>
+    <path d="M40 54 L58 34 L70 46 L78 38 L92 54 Z" fill="#3858e9"/>
+    <g class="msb"><circle cx="56" cy="40" r="30" fill="#f2b8a0"/><path d="M26 54 L52 36 L66 48 L86 30 L100 54 Z" fill="#c2643f"/></g>
+    <g class="mso" fill="#fff"><circle cx="56" cy="40" r="14"/><circle cx="44" cy="32" r="9"/><circle cx="70" cy="34" r="10"/><circle cx="48" cy="50" r="10"/><circle cx="68" cy="50" r="9"/></g>
+  </g>
+</svg>

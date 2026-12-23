@@ -75,6 +75,7 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 				'scene'  => __( 'Scene %d', 'fw' ),
 				'names'  => $names,
 				'colour' => function_exists( 'upw_interactions_colour' ) ? upw_interactions_colour( $o['menu_colour'] ?? '' ) : '',
+				'all'    => ( isset( $o['menu_phone_all'] ) && 'yes' === $o['menu_phone_all'] ),
 			) ) );
 		}
 		$attr['data-story-scenelen'] = esc_attr( (string) max( 0.5, min( 3, (float) ( $o['scene_length'] ?? 1 ) ) ) );
@@ -144,6 +145,36 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 					$attr['data-story-bd-intensity'] = esc_attr( (string) max( 0, min( 100, (int) ( $o['motion_intensity'] ?? 50 ) ) ) );
 				}
 			}
+		}
+	}
+
+	// Mist: the pictures, the point the cloud starts from, its colour and length.
+	if ( 'mist' === $mode ) {
+		$pics = function ( $list ) {
+			$out = array();
+			foreach ( is_array( $list ) ? $list : array() as $f ) {
+				$u = is_array( $f ) && isset( $f['url'] ) ? (string) $f['url'] : '';
+				if ( '' === $u && is_array( $f ) && ! empty( $f['attachment_id'] ) ) { $u = (string) wp_get_attachment_url( (int) $f['attachment_id'] ); }
+				if ( '' !== $u ) { $out[] = esc_url_raw( $u ); }
+			}
+			return $out;
+		};
+		$pct  = function ( $v, $d ) { return max( 0, min( 100, (float) ( null === $v || '' === $v ? $d : $v ) ) ) / 100; };
+		$mist = array(
+			'pics'   => $pics( $o['mist_pictures'] ?? array() ),
+			'phone'  => $pics( $o['mist_pictures_phone'] ?? array() ),
+			'x'      => $pct( $o['mist_x'] ?? null, 50 ),
+			'y'      => $pct( $o['mist_y'] ?? null, 50 ),
+			'px'     => $pct( $o['mist_x_phone'] ?? null, 50 ),
+			'py'     => $pct( $o['mist_y_phone'] ?? null, 50 ),
+			'colour' => function_exists( 'upw_interactions_colour' ) ? upw_interactions_colour( $o['mist_colour'] ?? '' ) : (string) ( $o['mist_colour'] ?? '' ),
+			'dur'    => max( 0.6, min( 3, (float) ( $o['mist_duration'] ?? 1.7 ) ) ),
+		);
+		$attr['data-story-mist'] = base64_encode( wp_json_encode( $mist ) );
+		if ( $layout === 'stage' && $mist['pics'] ) {
+			// Photographs behind the scenes: the same light text treatment as a backdrop.
+			$cls           = isset( $attr['class'] ) ? trim( (string) $attr['class'] ) : '';
+			$attr['class'] = esc_attr( trim( $cls . ' upw-story--has-backdrop' ) );
 		}
 	}
 

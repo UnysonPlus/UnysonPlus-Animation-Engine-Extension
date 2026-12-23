@@ -176,6 +176,14 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 				'desc'  => __( 'Scene menu only. The colour of the current name and the progress line. Empty = the text colour.', 'fw' ),
 				'value' => '',
 			),
+			'menu_phone_all' => array(
+				'type'         => 'switch',
+				'label'        => __( 'Show every name on phones', 'fw' ),
+				'desc'         => __( 'Scene menu only. On phones the menu normally shows just the current name; this shows them all as a row of buttons (they wrap onto a second line when they do not fit).', 'fw' ),
+				'value'        => 'no',
+				'left-choice'  => array( 'value' => 'no', 'label' => __( 'No', 'fw' ) ),
+				'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+			),
 		);
 
 		// Directional styles (Slide / Push / Cover / Clip Wipe / Curtain) get a Direction picker on
@@ -197,11 +205,38 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 		), $opts );
 		$directional = upw_scrollytelling_directional();
 
+		// Mist: its own pictures (one per scene, with a phone set), where the cloud starts, its colour and length.
+		$opts_mist = array_merge( array(
+			'mist_pictures'       => array(
+				'type'        => 'multi-upload',
+				'label'       => __( 'Pictures, one per scene', 'fw' ),
+				'desc'        => __( 'In the order of the scenes. They fill the screen behind the scenes ("cover") and the mist changes one into the next. Empty = each scene\'s own first picture.', 'fw' ),
+				'images_only' => true,
+			),
+			'mist_pictures_phone' => array(
+				'type'        => 'multi-upload',
+				'label'       => __( 'Pictures for phones', 'fw' ),
+				'desc'        => __( 'Optional, in the same order: taller or lighter pictures for screens up to 767 px wide.', 'fw' ),
+				'images_only' => true,
+			),
+			'mist_x'              => $slider( __( 'The cloud starts at: across (%)', 'fw' ), 50, 0, 100, 1, __( 'A point in the picture (0 = its left edge), e.g. a spray\'s nozzle. It stays on that spot of the picture at every screen size.', 'fw' ) ),
+			'mist_y'              => $slider( __( 'The cloud starts at: down (%)', 'fw' ), 50, 0, 100, 1, __( '0 = the top of the picture.', 'fw' ) ),
+			'mist_x_phone'        => $slider( __( 'On the phone pictures: across (%)', 'fw' ), 50, 0, 100, 1, __( 'Used with the pictures for phones.', 'fw' ) ),
+			'mist_y_phone'        => $slider( __( 'On the phone pictures: down (%)', 'fw' ), 50, 0, 100, 1 ),
+			'mist_colour'         => array(
+				'type'  => 'rgba-color-picker',
+				'label' => __( 'Cloud colour', 'fw' ),
+				'desc'  => __( 'Empty = a warm white.', 'fw' ),
+				'value' => '',
+			),
+			'mist_duration'       => $slider( __( 'How long the change takes (s)', 'fw' ), 1.7, 0.6, 3, 0.1, __( 'It plays when the scene changes, at its own pace, not with the scroll.', 'fw' ) ),
+		), $opts );
+
 		$tiles   = array(  );
 		$choices = array();
 		foreach ( upw_scrollytelling_styles() as $key => $label ) {
 			$tiles[ $key ]   = $tile( $key, $label );
-			$group           = in_array( $key, $directional, true ) ? $opts_dir : $opts;
+			$group           = in_array( $key, $directional, true ) ? $opts_dir : ( 'mist' === $key ? $opts_mist : $opts );
 			$choices[ $key ] = array( 'group_scrollytelling_' . $key => array( 'type' => 'group', 'options' => $group ) );
 		}
 

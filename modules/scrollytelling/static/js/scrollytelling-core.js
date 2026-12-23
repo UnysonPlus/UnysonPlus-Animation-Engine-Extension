@@ -7,7 +7,7 @@
  * visual (crossfade / slide / zoom / wipe / blur / ken-burns / parallax / pixelate).
  *
  * Per-style runtimes (scrub / canvas styles only) self-register into window.upwStoryFx as
- *   upwStoryFx[<style>] = { scrub?:bool, onActivate?(layer,i,ctx), onProgress?(section,p,ctx) }
+ *   upwStoryFx[<style>] = { scrub?:bool, onActivate?(layer,i,ctx), onProgress?(section,p,ctx), onPlain?(section,scenes) }
  * and load as their own on-demand partial. CSS-only styles need no entry.
  */
 (function () {
@@ -157,6 +157,7 @@
 			return b;
 		});
 		el.classList.add('upw-story--menu');
+		if (mcfg.all) { nav.classList.add('is-all'); }
 		row.appendChild(nav);
 
 		// Phones stack the scenes instead of pinning them (a site may keep the pin): the menu then follows the scene
@@ -167,7 +168,8 @@
 			nav.classList.toggle('is-stacked', stacked);
 			// Only the current name shows when they do not all fit.
 			nav.classList.remove('is-compact');
-			if (window.innerWidth < 768 || items.some(function (b) { return b.firstChild.scrollWidth > b.firstChild.clientWidth + 1; })) { nav.classList.add('is-compact'); }
+			// "Show every name on phones": never compact; the names wrap instead (CSS: .is-all).
+			if (!mcfg.all && (window.innerWidth < 768 || items.some(function (b) { return b.firstChild.scrollWidth > b.firstChild.clientWidth + 1; }))) { nav.classList.add('is-compact'); }
 			if (stacked && !el.classList.contains('upw-story--has-backdrop')) {
 				for (var n = row, c = ''; n && n.nodeType === 1; n = n.parentElement) {
 					c = getComputedStyle(n).backgroundColor;
@@ -452,8 +454,14 @@
 		var at    = parseFloat(el.getAttribute('data-story-at')) || 50;
 		var prog  = el.getAttribute('data-story-progress') || 'dots';
 
-		// Reduced motion / mobile-disabled: leave the Section as plain columns (linear fallback).
-		if (reduce || (cfg.disableMobile && isMobile)) { el.classList.add('upw-story--plain'); return; }
+		// Reduced motion / mobile-disabled: leave the Section as plain columns (linear fallback). A style may still
+		// dress the plain columns (Mist gives each scene its picture): FX[style].onPlain(section).
+		var plain = function () {
+			el.classList.add('upw-story--plain');
+			var pd = FX[style];
+			if (pd && typeof pd.onPlain === 'function') { try { var pf = rowOf(el, false); pd.onPlain(el, pf ? pf.cols : []); } catch (e) {} }
+		};
+		if (reduce || (cfg.disableMobile && isMobile)) { plain(); return; }
 
 		// Full-screen Stage layout branches off before the panel/steps wiring.
 		if (el.getAttribute('data-story-layout') === 'stage') {
@@ -464,7 +472,7 @@
 					el.__upwStoryCleanup = [];
 				};
 				tracked.push(el);
-			} else { el.classList.add('upw-story--plain'); } // not a stage after all: show every column
+			} else { plain(); } // not a stage after all: show every column
 			return;
 		}
 

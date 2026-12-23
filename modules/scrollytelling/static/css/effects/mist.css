@@ -1,0 +1,30 @@
+/* Scrollytelling: Mist (WebGL). The pictures sit behind the scenes (Stage) or over the media layers (Panel): a still
+ * picture, and over it the canvas the cloud is drawn on (shown once it has drawn, .is-gl). The scene copy keeps the
+ * base crossfade. */
+.upw-story[data-story-style="mist"] .upw-story-mist { overflow: hidden; }
+.upw-story[data-story-style="mist"] .upw-story-mist--panel { position: absolute; inset: 0; z-index: 1; }
+.upw-story[data-story-style="mist"] .upw-story-mist img,
+.upw-story[data-story-style="mist"] .upw-story-mist canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.upw-story[data-story-style="mist"] .upw-story-mist canvas { opacity: 0; }
+.upw-story[data-story-style="mist"] .upw-story-mist.is-gl canvas { opacity: 1; }
+/* Pictures taken from the scenes themselves are shown by the mist layer instead. */
+.upw-story--mist .upw-story-mist-src { visibility: hidden; }
+/* Plain columns (reduced motion): each scene on its own picture. */
+.upw-story--mist-plain .upw-story-mist-scene {
+	box-sizing: border-box;
+	flex: 1 1 100%;
+	width: 100%;
+	max-width: none;
+	min-height: 70vh;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 8vh 6vw;
+	background-size: cover;
+	background-repeat: no-repeat;
+	color: #fff;
+}
+.upw-story--mist-plain .upw-story-mist-scene :where(h1, h2, h3, h4, h5, h6, p, span, li, a:not(.btn)) { color: inherit; }
+.upw-story--mist-plain .upw-story-mist-scene :where(h1, h2, h3, h4, h5, h6) { text-shadow: 0 1px 18px rgba(0, 0, 0, .45); }
+.upw-story--mist-plain .upw-story-mist-scene :where(p, li) { text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }

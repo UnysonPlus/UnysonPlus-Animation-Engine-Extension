@@ -59,6 +59,7 @@ if ( ! function_exists( 'upw_scrollytelling_styles' ) ) :
 			'frame_sequence'   => __( 'Frame Sequence', 'fw' ),
 			'horizontal_track' => __( 'Horizontal Track', 'fw' ),
 			'liquid'           => __( 'Liquid (WebGL)', 'fw' ),
+			'mist'             => __( 'Mist (WebGL)', 'fw' ),
 		);
 	}
 endif;

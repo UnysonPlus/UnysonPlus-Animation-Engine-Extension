@@ -405,6 +405,11 @@ html.upw-fullbleed { overflow-x: clip; }
 /* Only the current name shows; the other scenes keep their piece of the line, named for a screen reader. */
 .upw-story-menu.is-compact button:not(.is-active) span { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }
 .upw-story-menu.is-compact button.is-active { flex: 0 1 auto; min-width: 25%; }
+/* "Show every name on phones": every scene keeps its name; a long name wraps onto a second line instead of being cut. */
+@media (max-width: 767px) {
+	.upw-story-menu.is-all button { justify-content: center; text-align: center; }
+	.upw-story-menu.is-all span { padding-inline: 4px; white-space: normal; font-size: .875rem; line-height: 1.2; }
+}
 /* The scenes' own content stays clear of it. */
 .upw-story--menu.upw-story--stage .upw-story-scene { box-sizing: border-box; padding-bottom: var(--story-menu-h, 64px); }
 .upw-story--stage .upw-story-stage > .upw-story-menu.is-stacked {
