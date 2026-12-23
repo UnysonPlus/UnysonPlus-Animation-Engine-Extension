@@ -107,6 +107,9 @@
         btn.classList.toggle('is-paused', m.userPaused);
         btn.innerHTML = m.userPaused ? MQ_PLAY_SVG : MQ_PAUSE_SVG;
       });
+      // The button sits in the marquee's corner, so the marquee must be its containing block. Only an
+      // unpositioned marquee is changed: one placed absolute, fixed or sticky already is one.
+      if (getComputedStyle(el).position === 'static') { el.style.position = 'relative'; }
       el.appendChild(btn);
     }
 
