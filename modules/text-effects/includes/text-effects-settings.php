@@ -150,6 +150,7 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 						'chromatic'    => $tx( 'chromatic',    __( 'Chromatic', 'fw' ) ),
 						'color_wave'   => $tx( 'color-wave',   __( 'Color Wave', 'fw' ) ),
 						'countup'      => $tx( 'countup',      __( 'Count Up', 'fw' ) ),
+						'elastic'      => $tx( 'elastic',      __( 'Elastic Letters', 'fw' ) ),
 						'expand_spacing' => $tx( 'expand-spacing', __( 'Expand Spacing', 'fw' ) ),
 						'fill_sweep'   => $tx( 'fill-sweep',   __( 'Fill Sweep', 'fw' ) ),
 						'flip3d'       => $tx( 'flip3d',       __( 'Flip 3D', 'fw' ) ),
@@ -185,7 +186,7 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 					),
 					array(
 						'grp_reveal' => array( 'label' => __( 'Reveal', 'fw' ), 'ids' => array( 'blur', 'mask', 'split_reveal', 'slide', 'skew', 'fill_sweep', 'image_mask', 'outline_fill', 'strikebox', 'marker' ) ),
-						'grp_motion' => array( 'label' => __( 'Motion', 'fw' ), 'ids' => array( 'bounce', 'float', 'wave', 'jitter', 'letter_jump', 'scale', 'breathing', 'kinetic', 'magnetic' ) ),
+						'grp_motion' => array( 'label' => __( 'Motion', 'fw' ), 'ids' => array( 'bounce', 'float', 'wave', 'jitter', 'letter_jump', 'scale', 'breathing', 'kinetic', 'magnetic', 'elastic' ) ),
 						'grp_decode' => array( 'label' => __( 'Decode & Type', 'fw' ), 'ids' => array( 'scramble', 'random', 'matrix', 'typewriter', 'splitflap', 'countup', 'rotating_words' ) ),
 						'grp_color' => array( 'label' => __( 'Color & Glow', 'fw' ), 'ids' => array( 'chromatic', 'color_wave', 'gradient_flow', 'neon', 'rainbow', 'shimmer', 'spotlight_text', 'glitch' ) ),
 						'grp_type' => array( 'label' => __( 'Type & 3D', 'fw' ), 'ids' => array( 'expand_spacing', 'vf_weight', 'width_sweep', 'flip3d' ) ),
@@ -415,6 +416,17 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 			),
 			'image_mask' => array(
 				'image' => array( 'type' => 'upload', 'label' => __( 'Image', 'fw' ), 'desc' => __( 'The text becomes a window onto this image. Use bold, large text for the best effect.', 'fw' ) ),
+			),
+			'elastic' => array(
+				'drive'   => array(
+					'type'    => 'select',
+					'label'   => __( 'They stretch', 'fw' ),
+					'desc'    => __( 'Phones and tablets have no pointer, so there the letters always stretch with the scroll.', 'fw' ),
+					'value'   => 'pointer',
+					'choices' => array( 'pointer' => __( 'Towards the pointer', 'fw' ), 'scroll' => __( 'With the scroll speed', 'fw' ) ),
+				),
+				'stretch' => array( 'type' => 'slider', 'label' => __( 'Stretch', 'fw' ), 'desc' => __( 'How far the letters stretch.', 'fw' ), 'value' => 0.5, 'properties' => array( 'min' => 0.1, 'max' => 1, 'step' => 0.05 ) ),
+				'bounce'  => array( 'type' => 'slider', 'label' => __( 'Bounce', 'fw' ), 'desc' => __( 'How much they wobble as they spring back. 0 settles calmly.', 'fw' ), 'value' => 0.5, 'properties' => array( 'min' => 0, 'max' => 1, 'step' => 0.05 ) ),
 			),
 			'kinetic' => array(
 				'intensity' => array( 'type' => 'slider', 'label' => __( 'Intensity', 'fw' ), 'desc' => __( 'How much the letters spread/skew with scroll speed.', 'fw' ), 'value' => 4, 'properties' => array( 'min' => 1, 'max' => 10, 'step' => 1 ) ),

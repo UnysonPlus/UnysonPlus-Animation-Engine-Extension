@@ -36,6 +36,8 @@ if ( ! function_exists( 'upw_text_effects' ) ) :
 			// Wave C — JS-driven (type/decode + interactive + media)
 			'rotating_words', 'countup', 'splitflap', 'matrix', 'fill_sweep',
 			'letter_jump', 'expand_spacing', 'color_wave', 'magnetic', 'image_mask', 'kinetic',
+			// Roadmap 13h
+			'elastic',
 		);
 	}
 endif;

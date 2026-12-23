@@ -209,6 +209,12 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 			if ( $mi !== '' ) { $attr['data-text-img'] = esc_url( $mi ); }
 			break;
 
+		case 'elastic':
+			$attr['data-text-drive']   = ( ( $o['drive'] ?? 'pointer' ) === 'scroll' ) ? 'scroll' : 'pointer';
+			$attr['data-text-stretch'] = esc_attr( max( 0.1, min( 1, (float) ( $o['stretch'] ?? 0.5 ) ) ) );
+			$attr['data-text-bounce']  = esc_attr( max( 0, min( 1, (float) ( $o['bounce'] ?? 0.5 ) ) ) );
+			break;
+
 		case 'kinetic':
 			$add_style( '--text-kinetic:' . (int) ( $o['intensity'] ?? 4 ) . ';' );
 			break;
