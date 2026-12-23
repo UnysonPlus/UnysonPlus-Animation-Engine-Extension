@@ -2,6 +2,9 @@
    entrance never collide. Base is static CSS; scripts.js drives parallax + entrance; reduce-motion freezes. */
 
 .fw-parallax-scene { position: relative; width: 100%; overflow: hidden; }
+/* Words layers are sized in container units (% of the scene's width), like the pictures around them. */
+.fw-parallax-scene.ps--has-words { container-type: inline-size; }
+.fw-ps-words { display: block; margin: 0; padding: 0; line-height: .95; max-width: none; text-wrap: balance; }
 .fw-parallax-scene.ps--fixed_bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 0; }
 
 /* Pinned (Kage-style): the scene box is a TALL runway; its overflow must NOT be hidden or the sticky
@@ -18,12 +21,15 @@
 
 /* Entrance — hidden base state per direction, revealed by .is-in (added on scroll into view). */
 .fw-ps-enter { transition: transform .9s cubic-bezier(.2,.7,.2,1), opacity .9s ease; }
-.ps-enter--up    { transform: translateY(60px);  opacity: 0; }
-.ps-enter--down  { transform: translateY(-60px); opacity: 0; }
-.ps-enter--left  { transform: translateX(-70px); opacity: 0; }
-.ps-enter--right { transform: translateX(70px);  opacity: 0; }
-.ps-enter--fade  { opacity: 0; }
-.ps-enter--scale { transform: scale(.86); opacity: 0; }
+/* Only when scripts run: with JavaScript off nothing would ever add .is-in. */
+@media (scripting: enabled) {
+	.ps-enter--up    { transform: translateY(60px);  opacity: 0; }
+	.ps-enter--down  { transform: translateY(-60px); opacity: 0; }
+	.ps-enter--left  { transform: translateX(-70px); opacity: 0; }
+	.ps-enter--right { transform: translateX(70px);  opacity: 0; }
+	.ps-enter--fade  { opacity: 0; }
+	.ps-enter--scale { transform: scale(.86); opacity: 0; }
+}
 .ps-enter--none  { opacity: 1; }
 .fw-ps-enter.is-in { transform: none; opacity: 1; }
 

@@ -23,12 +23,44 @@ $sw = function ( $label, $value = 'no', $desc = '' ) {
 		'left-choice'  => array( 'value' => 'no',  'label' => __( 'No', 'fw' ) ) );
 };
 
+$clr = function ( $label, $desc = '' ) {
+	return function_exists( 'sc_color_field_compact' )
+		? sc_color_field_compact( array( 'label' => $label, 'desc' => $desc ) )
+		: array( 'type' => 'color-picker', 'label' => $label, 'desc' => $desc, 'value' => '' );
+};
+
 $layer_box_options = array(
+	'kind' => $sel( __( 'Kind', 'fw' ), 'image', array(
+		'image' => __( 'Picture', 'fw' ),
+		'text'  => __( 'Words', 'fw' ) ),
+		__( 'Words are real text that stands between the pictures, such as a headline behind a person and in front of the wall. Search engines and screen readers read it.', 'fw' ) ),
 	'image' => array(
 		'type'  => 'upload',
 		'label' => __( 'Layer image', 'fw' ),
-		'desc'  => __( 'A transparent PNG/WebP works best (the layers overlap).', 'fw' ),
+		'desc'  => __( 'For a Picture layer. A transparent PNG/WebP works best (the layers overlap).', 'fw' ),
 		'value' => array(),
+	),
+	'group_words' => array(
+		'type'    => 'group',
+		'options' => array(
+			'text'       => array( 'type' => 'textarea', 'label' => __( 'Words', 'fw' ), 'value' => '',
+				'desc' => __( 'For a Words layer. A new line starts a new line.', 'fw' ) ),
+			'text_tag'   => $sel( __( 'Tag', 'fw' ), 'h2', array(
+				'h1' => 'H1', 'h2' => 'H2', 'h3' => 'H3', 'p' => __( 'Paragraph', 'fw' ) ),
+				__( 'Use H1 when these words are the page title.', 'fw' ) ),
+			'text_size'  => $sld( __( 'Size (% of the scene width)', 'fw' ), 12, 2, 40, 0.5,
+				__( 'The words grow and shrink with the scene, so they keep their place between the pictures on every screen.', 'fw' ) ),
+			'text_font'  => $sel( __( 'Font', 'fw' ), 'heading', array(
+				'heading' => __( 'Heading font', 'fw' ), 'body' => __( 'Body font', 'fw' ) ) ),
+			'text_weight' => $sel( __( 'Weight', 'fw' ), '800', array(
+				'300' => '300', '400' => '400', '500' => '500', '600' => '600', '700' => '700', '800' => '800', '900' => '900' ) ),
+			'text_case'  => $sel( __( 'Letters', 'fw' ), 'none', array(
+				'none' => __( 'As typed', 'fw' ), 'uppercase' => __( 'Capitals', 'fw' ) ) ),
+			'text_spacing' => $sld( __( 'Letter spacing', 'fw' ), 0, -10, 30, 1, __( 'In hundredths of the letter size.', 'fw' ) ),
+			'text_align' => $sel( __( 'Align', 'fw' ), 'center', array(
+				'left' => __( 'Left', 'fw' ), 'center' => __( 'Center', 'fw' ), 'right' => __( 'Right', 'fw' ) ) ),
+			'text_color' => $clr( __( 'Colour', 'fw' ), __( 'Empty = white.', 'fw' ) ),
+		),
 	),
 	'group_pos' => array(
 		'type'    => 'group',
@@ -75,10 +107,10 @@ $options = array(
 			'layers' => array(
 				'type'            => 'addable-box',
 				'label'           => false,
-				'desc'            => __( 'Add image layers back-to-front. Anchor each (usually to the bottom edge), give it a parallax depth, an entrance, and optional sway.', 'fw' ),
+				'desc'            => __( 'Add layers back-to-front: pictures, and words that stand between them. Anchor each (usually to the bottom edge), give it a parallax depth, an entrance, and optional sway.', 'fw' ),
 				'add-button-text' => __( 'Add layer', 'fw' ),
 				'box-options'     => $layer_box_options,
-				'template'        => '{{= ( o && o.image && o.image.url ) ? "Layer" : "Empty layer" }}',
+				'template'        => '{{= ( o && o.kind === "text" ) ? "Words" : ( ( o && o.image && o.image.url ) ? "Layer" : "Empty layer" ) }}',
 			),
 		),
 	),
