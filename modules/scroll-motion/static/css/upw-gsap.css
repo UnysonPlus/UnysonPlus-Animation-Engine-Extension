@@ -13,12 +13,15 @@
  * the initializer's own clear-on-bail path. Parallax and pin never pre-hide.
  */
 
-.upw-g-pending {
-    opacity: 0;
-}
+/* Only when scripts run: with JavaScript off nothing would ever reveal them. */
+@media (scripting: enabled) {
+    .upw-g-pending {
+        opacity: 0;
+    }
 
-.upw-g-pending[data-upw-g="stagger"] > * {
-    opacity: 0;
+    .upw-g-pending[data-upw-g="stagger"] > * {
+        opacity: 0;
+    }
 }
 
 /* Count Up — Odometer style: per-digit reels that roll to the final digits. Sizing/overflow is

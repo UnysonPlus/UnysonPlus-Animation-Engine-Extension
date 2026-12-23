@@ -57,7 +57,7 @@ if ( ! function_exists( 'upw_gsap_critical_css' ) ) :
 	/** Prints the tiny in-head critical CSS that hides `.upw-g-pending` GSAP entrance elements to prevent FOUC. */
 	function upw_gsap_critical_css() {
 		if ( is_admin() ) { return; }
-		echo '<style id="upw-gsap-critical">.upw-g-pending,.upw-g-pending[data-upw-g="stagger"]>*{opacity:0}@media (prefers-reduced-motion:reduce){.upw-g-pending,.upw-g-pending[data-upw-g="stagger"]>*{opacity:1!important;transform:none!important}}</style>' . "\n";
+		echo '<style id="upw-gsap-critical">@media (scripting:enabled){.upw-g-pending,.upw-g-pending[data-upw-g="stagger"]>*{opacity:0}}@media (prefers-reduced-motion:reduce){.upw-g-pending,.upw-g-pending[data-upw-g="stagger"]>*{opacity:1!important;transform:none!important}}</style>' . "\n";
 	}
 endif;
 add_action( 'wp_head', 'upw_gsap_critical_css', 8 );
