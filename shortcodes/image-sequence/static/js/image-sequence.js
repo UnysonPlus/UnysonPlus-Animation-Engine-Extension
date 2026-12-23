@@ -27,6 +27,42 @@
   function smooth01(a, b, x) { x = clamp((x - a) / (b - a || 1), 0, 1); return x * x * (3 - 2 * x); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
+  // The pictures can be drawn by a worker, on the element's own canvas, so a film that plays or follows the
+  // scroll costs the page's thread nothing. It uses nothing outside itself: it is handed to the worker as text.
+  var PAINTER = function () {
+    var c, x, pics = {}, cw = 1, ch = 1, fit = 'cover';
+    function put(im) {
+      var iw = im.width, ih = im.height;
+      if (!iw || !ih) return;
+      var s = fit === 'contain' ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih), w = iw * s, h = ih * s;
+      x.drawImage(im, (cw - w) / 2, (ch - h) / 2, w, h);
+    }
+    self.onmessage = function (m) {
+      var q = m.data;
+      if (q.c) {
+        c = q.c; fit = q.fit; x = c.getContext('2d');
+        self.postMessage(x ? 'ok' : 'no');
+      } else if (!x) {
+        return;
+      } else if (q.size) {
+        cw = q.w; ch = q.h; c.width = Math.round(cw * q.d); c.height = Math.round(ch * q.d); x.setTransform(q.d, 0, 0, q.d, 0, 0);
+      } else if (q.b) {
+        if (pics[q.k] && pics[q.k] !== q.b) { pics[q.k].close(); }
+        pics[q.k] = q.b;
+      } else if (q.drop !== undefined) {
+        if (pics[q.drop]) { pics[q.drop].close(); delete pics[q.drop]; }
+      } else if (q.draw) {
+        var a = pics[q.i], b = q.f ? pics[q.j] : null;
+        if (!a || (q.f && !b)) return;
+        x.clearRect(0, 0, cw, ch);
+        x.globalAlpha = 1 - q.f; put(a);
+        if (b) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = q.f; put(b); x.globalCompositeOperation = 'source-over'; }
+        x.globalAlpha = 1;
+      }
+    };
+  };
+  function sameOrigin(src) { try { return new URL(src, location.href).origin === location.origin; } catch (e) { return false; } }
+
   function run() {
     var REDUCE = cfg.reducedMotion !== false && (typeof window.upwReduceMotion === 'function'
       ? window.upwReduceMotion()
@@ -46,7 +82,27 @@
       var fit = el.getAttribute('data-seq-fit') || 'cover';
       var reverse = el.getAttribute('data-seq-dir') === 'reverse';
       var canvas = el.querySelector('.sc-seq__canvas'); if (!canvas) return;
-      var ctx = canvas.getContext('2d');
+      var ctx = null, far = null, sure = false, sent = {};
+      // The worker draws when the browser can and the pictures are this site's own; otherwise the page does.
+      function near() {
+        if (far) {
+          far.terminate(); far = null;
+          var fresh = canvas.cloneNode(false); canvas.parentNode.replaceChild(fresh, canvas); canvas = fresh; cw = ch = 0;
+          // The pictures given away for good went with the worker: have them made again.
+          if (sure && film) { var c = Math.round(want); for (var k in sent) { delete pic[k]; } film.focus(c ? c - 1 : c + 1); film.focus(c); }
+        }
+        ctx = canvas.getContext('2d'); sent = {};
+      }
+      if (!editing && window.Worker && window.createImageBitmap && canvas.transferControlToOffscreen && window.fetch && frames.every(sameOrigin)) {
+        try {
+          var u = URL.createObjectURL(new Blob(['(' + PAINTER + ')()'], { type: 'text/javascript' })), off = canvas.transferControlToOffscreen();
+          far = new Worker(u); URL.revokeObjectURL(u);
+          far.onerror = function () { if (far) { near(); resize(); shown = ''; paint(); } };
+          far.onmessage = function (m) { if (m.data === 'ok') { sure = true; } else { far.onerror(); } };
+          far.postMessage({ c: off, fit: fit }, [off]);
+        } catch (e) { far = null; }
+      }
+      if (!far) { near(); }
       var arrive = null; if (mode === 'arrive') { try { arrive = JSON.parse(el.getAttribute('data-seq-arrive')); } catch (e) {} if (!arrive) { mode = 'pin'; } }
       var host = mode === 'pin' || arrive ? (el.querySelector('.sc-seq__pin') || el) : el;
       var n = frames.length, smooth = el.getAttribute('data-seq-smooth') === 'yes' && (mode === 'pin' || mode === 'inview');
@@ -72,8 +128,9 @@
         var w = Math.max(1, host.clientWidth || host.getBoundingClientRect().width), h = Math.max(1, host.clientHeight || host.getBoundingClientRect().height);
         if (w === cw && h === ch) return;
         cw = w; ch = h; shown = '';
-        canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
         canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+        if (far) { far.postMessage({ size: 1, w: cw, h: ch, d: dpr }); return; }
+        canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
@@ -91,11 +148,30 @@
         if (!pic[i] || (f && !pic[i + 1])) { i = film.nearest(Math.min(n - 1, Math.round(want))); f = 0; if (i < 0) return; }
         var key = i + ':' + f;
         if (key === shown) return;
+        if (far) {
+          if (!hand(i) || (f && !hand(i + 1))) { near(); resize(); if (!pic[i] || (f && !pic[i + 1])) return; } // a picture the worker cannot take: the page draws from here on
+          else {
+            shown = key;
+            for (var k in sent) { if (!pic[k]) { far.postMessage({ drop: +k }); delete sent[k]; } }
+            far.postMessage({ draw: 1, i: i, j: i + 1, f: f });
+            return;
+          }
+        }
         shown = key;
         ctx.clearRect(0, 0, cw, ch);
         ctx.globalAlpha = 1 - f; put(pic[i]);
         if (f) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = f; put(pic[i + 1]); ctx.globalCompositeOperation = 'source-over'; } // adds up to exactly one picture, see-through parts included
         ctx.globalAlpha = 1;
+      }
+      // Hands picture k to the worker: for good once the worker has answered, a copy until then (so the
+      // page can still draw them itself should the worker never start).
+      function hand(k) {
+        var b = pic[k];
+        if (sent[k] === b) return true;
+        if (!b.close) return false;
+        try { if (sure) { far.postMessage({ k: k, b: b }, [b]); } else { far.postMessage({ k: k, b: b }); } } catch (e) { return false; }
+        sent[k] = b;
+        return true;
       }
       function draw(p) { want = clamp(p, 0, n - 1); film.focus(Math.round(want)); paint(); }
 
