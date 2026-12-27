@@ -19,6 +19,14 @@
 	var startT = Date.now();
 	var done = false;
 
+	// Animated logo (SVG / video / Lottie / Rive). With "wait for the animation", the screen stays until the
+	// logo has played once, but never past capMs from the start, so the page is never held by the animation.
+	var LG = CFG.logo || null;
+	var box = el.querySelector('.upw-pl-logo--anim');
+	var animDone = !(LG && LG.wait && box && !reduce);
+	var capMs = Math.max(3000, minMs);
+	var pending = false, player = null;
+
 	// Determinate progress drives the Counter number and/or the Progress ring.
 	var numEl = el.querySelector('.upw-pl-num');
 	var ringEl = el.querySelector('.upw-pl-ring');
@@ -35,8 +43,9 @@
 		}, 60);
 	}
 
-	function finish() {
+	function finish(force) {
 		if (done) return;
+		if (force !== true && !animDone && Date.now() - startT < capMs) { pending = true; return; }
 		done = true;
 		if (counterTimer) { clearInterval(counterTimer); }
 		applyProg(100);
@@ -49,6 +58,108 @@
 			setTimeout(function () { if (el.parentNode) { el.parentNode.removeChild(el); } }, fadeMs + 140);
 		}, wait);
 	}
+
+	function animEnded() {
+		if (animDone) return;
+		animDone = true;
+		if (pending) { finish(); }
+	}
+	if (!animDone) {
+		setTimeout(function () { animDone = true; if (pending) { finish(); } }, Math.max(0, capMs - (Date.now() - startT)));
+	}
+	function loadScript(url, cb) {
+		var s = document.createElement('script');
+		s.src = url; s.async = true;
+		s.onload = function () { cb(true); };
+		s.onerror = function () { cb(false); };
+		(document.head || document.documentElement).appendChild(s);
+	}
+	function playing() { box.classList.add('is-playing'); }
+	function startLogo() {
+		if (!LG || !box) { return; }
+		var kind = LG.kind;
+		if (kind === 'svg') {
+			// Plays by itself inside the <img>; its length comes from the settings.
+			setTimeout(animEnded, (LG.len || 1.2) * 1000);
+			return;
+		}
+		if (kind === 'video') {
+			var v = box.querySelector('video');
+			if (!v) { animEnded(); return; }
+			player = { pause: function () { try { v.pause(); } catch (e) {} },
+				aspect: function () { return v.videoHeight ? v.videoWidth / v.videoHeight : 0; } };
+			if (reduce) {
+				v.removeAttribute('autoplay'); try { v.pause(); } catch (e) {}
+				if (LG.still) { box.classList.add('is-still'); }
+				else { v.addEventListener('loadeddata', function () { try { v.currentTime = Math.max(0, v.duration - 0.05); } catch (e) {} playing(); }); }
+				animEnded();
+				return;
+			}
+			v.addEventListener('playing', playing);
+			if (!v.paused && v.readyState > 2) { playing(); }
+			if (LG.loop) {
+				var last = 0;
+				v.addEventListener('timeupdate', function () { if (v.currentTime < last) { animEnded(); } last = v.currentTime; });
+			} else { v.addEventListener('ended', animEnded); }
+			v.addEventListener('error', animEnded);
+			var pr = v.play && v.play();
+			if (pr && pr.catch) { pr.catch(animEnded); }
+			return;
+		}
+		// Lottie / Rive: with a still picture, visitors who ask for less motion never load the player.
+		if (reduce && LG.still) { box.classList.add('is-still'); animEnded(); return; }
+		// The players (Lottie 168 KB, Rive about 2.4 MB with its WebAssembly) compete with the page's main
+		// picture for the network: on phones, slow connections and Save-Data that delays the page's largest
+		// paint, so they show the still logo instead. With no still set, the header logo stands in for it.
+		var cn = navigator.connection || {};
+		var light = (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) || cn.saveData || /(^|-)2g$/.test(cn.effectiveType || '');
+		if (light) {
+			if (LG.still) { box.classList.add('is-still'); }
+			else if (box.parentNode) { box.parentNode.removeChild(box); box = null; }
+			animEnded();
+			return;
+		}
+		var src = box.getAttribute('data-src');
+		var go = function (ok) {
+			if (!ok || done) { animEnded(); return; }
+			try { if (kind === 'lottie') { initLottie(src); } else { initRive(src); } } catch (e) { animEnded(); }
+		};
+		if (kind === 'lottie' && window.lottie) { go(true); }
+		else if (kind === 'rive' && window.rive) { go(true); }
+		else if (LG.player) { loadScript(LG.player, go); }
+		else { animEnded(); }
+	}
+	function initLottie(src) {
+		var a = window.lottie.loadAnimation({ container: box, renderer: 'svg', loop: !!LG.loop && !reduce, autoplay: !reduce, path: src,
+			rendererSettings: { preserveAspectRatio: 'xMidYMid meet' } });
+		player = { pause: function () { try { a.pause(); } catch (e) {} },
+			aspect: function () { var d = a.animationData; return (d && d.h) ? d.w / d.h : 0; } };
+		a.addEventListener('DOMLoaded', function () {
+			playing();
+			if (reduce) { a.goToAndStop(a.totalFrames - 1, true); animEnded(); }
+		});
+		a.addEventListener(LG.loop ? 'loopComplete' : 'complete', animEnded);
+		a.addEventListener('data_failed', animEnded);
+	}
+	function initRive(src) {
+		var R = window.rive;
+		try { if (LG.wasm) { R.RuntimeLoader.setWasmUrl(LG.wasm); } } catch (e) {}
+		var c = document.createElement('canvas');
+		c.className = 'upw-pl-player';
+		box.appendChild(c);
+		var r = new R.Rive({
+			src: src, canvas: c, autoplay: !reduce,
+			layout: new R.Layout({ fit: R.Fit.Contain, alignment: R.Alignment.Center }),
+			onLoad: function () { try { r.resizeDrawingSurfaceToCanvas(); } catch (e) {} playing(); if (reduce) { animEnded(); } },
+			onLoadError: animEnded,
+			onStop: animEnded,
+			// A looping Rive animation: "once" holds it at the end of its first pass.
+			onLoop: function () { if (!LG.loop) { try { r.pause(); } catch (e) {} } animEnded(); }
+		});
+		player = { pause: function () { try { r.pause(); } catch (e) {} },
+			aspect: function () { try { var bb = r.bounds; return (bb && bb.maxY > bb.minY) ? (bb.maxX - bb.minX) / (bb.maxY - bb.minY) : 0; } catch (e) { return 0; } } };
+	}
+	startLogo();
 
 	// Logo handoff (roadmap 12a): the loader's logo flies to the header logo and lands exactly on it
 	// while the overlay fades, then the real header logo takes over. Skipped for reduced motion, the
@@ -105,6 +216,7 @@
 		var a = srcLogo.getBoundingClientRect(), b = target.getBoundingClientRect();
 		if (a.width < 2 || b.width < 2 || a.height < 2 || b.height < 2) return;
 		var dur = (CFG.handoffDur || 0.9) * 1000;
+		if (srcLogo.classList.contains('upw-pl-logo--anim')) { flyNode(a, b, dur); return; }
 		// The flying copy is built at the header logo's own size and place, then scaled and moved so it
 		// starts exactly over the loader logo: the animation runs back to identity, so it lands pixel-true.
 		var fly;
@@ -149,11 +261,47 @@
 		fadeMs = Math.max(fadeMs, dur);
 	}
 
+	// An animated logo flies itself (a copy would start its animation over): the node is lifted out of the
+	// overlay where it stands and moved onto the header logo, holding the frame it has reached. Its drawn part
+	// (the box is letterboxed) lands on the header logo's height, centred on it.
+	function flyNode(a, b, dur) {
+		if (player && LG && LG.loop) { player.pause(); }
+		var n = srcLogo, cr = { left: a.left, top: a.top, width: a.width, height: a.height };
+		var aspect = (player && player.aspect) ? player.aspect() : 0;
+		if (aspect && n.classList.contains('upw-pl-logo--box')) {
+			var w = a.width, h = a.width / aspect;
+			if (h > a.height) { h = a.height; w = a.height * aspect; }
+			cr = { left: a.left + (a.width - w) / 2, top: a.top + (a.height - h) / 2, width: w, height: h };
+		}
+		var k = b.height / cr.height;
+		var tx = b.left + b.width / 2 - a.left - (cr.left + cr.width / 2 - a.left) * k;
+		var ty = b.top - a.top - (cr.top - a.top) * k;
+		var st = n.style;
+		st.position = 'fixed'; st.left = a.left + 'px'; st.top = a.top + 'px'; st.width = a.width + 'px'; st.height = a.height + 'px';
+		st.margin = '0'; st.maxWidth = 'none'; st.maxHeight = 'none'; st.zIndex = '2147483647'; st.pointerEvents = 'none';
+		st.transformOrigin = '0 0'; st.animation = 'none';
+		n.setAttribute('aria-hidden', 'true');
+		document.body.appendChild(n);
+		var prevVis = target.style.visibility;
+		target.style.visibility = 'hidden';
+		var anim = n.animate([
+			{ transform: 'translate(0,0) scale(1)' },
+			{ transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + k + ')' }
+		], { duration: dur, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
+		anim.onfinish = function () {
+			target.style.visibility = prevVis;
+			n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = function () {
+				if (n.parentNode) n.parentNode.removeChild(n);
+			};
+		};
+		fadeMs = Math.max(fadeMs, dur);
+	}
+
 	// Public hook: a Custom (code) preloader can call window.upwPreloaderDone() to dismiss early once its
 	// own sequence completes (still honours Minimum display). Otherwise the overlay fades on load below.
-	window.upwPreloaderDone = finish;
+	window.upwPreloaderDone = function () { finish(true); };
 
 	if (document.readyState === 'complete') { finish(); }
 	else { window.addEventListener('load', finish); }
-	setTimeout(finish, 8000); // safety net
+	setTimeout(function () { finish(true); }, 8000); // safety net
 })();

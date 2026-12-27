@@ -116,10 +116,44 @@ add_filter( 'upw_anim_engine_module_tabs', function ( $tabs ) {
 						? sc_color_field_compact( array( 'label' => __( 'Accent', 'fw' ), 'kind' => 'bg', 'desc' => __( 'Spinner / bar / dots / counter colour.', 'fw' ), 'value' => array( 'predefined' => '', 'custom' => '#2f74e6' ) ) )
 						: array( 'type' => 'color-picker', 'label' => __( 'Accent', 'fw' ), 'desc' => __( 'Spinner / bar / dots / counter colour.', 'fw' ), 'value' => '#2f74e6' ),
 					'preloader_logo' => array(
-						'type'  => 'upload',
-						'label' => __( 'Logo (optional)', 'fw' ),
-						'desc'  => __( 'Shown above the animation (and centred for the Logo pulse style).', 'fw' ),
-						'value' => array(),
+						'type'        => 'upload',
+						'images_only' => false,
+						'files_ext'   => array( 'jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'json', 'riv', 'mp4', 'webm' ),
+						'label'       => __( 'Logo (optional)', 'fw' ),
+						'desc'        => __( 'Shown above the animation (and centred for the Logo pulse style). A picture, or an animated logo: an SVG with its own animation, a Lottie (.json), a Rive (.riv) or a short muted video (.mp4 / .webm, a transparent WebM works). The Lottie and Rive players load only when the preloader uses one, and not on phones or slow connections (they show the Still logo below). Speed: an SVG or a video costs nothing; a Lottie very little; a Rive file needs a 2.4 MB player and lowers the desktop PageSpeed score, so avoid it on a site that must score 100.', 'fw' ),
+						'value'       => array(),
+					),
+					'preloader_logo_play' => array(
+						'type'    => 'select',
+						'label'   => __( 'Animated logo plays', 'fw' ),
+						'desc'    => __( 'For a Lottie, Rive or video logo. An SVG plays as its own file says.', 'fw' ),
+						'value'   => 'once',
+						'choices' => array(
+							'once' => __( 'Once, then holds its last frame', 'fw' ),
+							'loop' => __( 'On a loop', 'fw' ),
+						),
+					),
+					'preloader_logo_wait' => array(
+						'label'        => __( 'Wait for the animation to end', 'fw' ),
+						'desc'         => __( 'Keep the loading screen up until an animated logo has played once (then the logo flies to the header), but never longer than 3 seconds from the start. Off: the screen leaves when the page has loaded, wherever the animation is.', 'fw' ),
+						'type'         => 'switch',
+						'value'        => 'no',
+						'left-choice'  => array( 'value' => 'no',  'label' => __( 'No', 'fw' ) ),
+						'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+					),
+					'preloader_logo_length' => array(
+						'type'       => 'slider',
+						'label'      => __( 'SVG animation length (s)', 'fw' ),
+						'desc'       => __( 'How long an animated SVG logo runs, used to know when it has ended. Lottie, Rive and video report their own end.', 'fw' ),
+						'value'      => 1.2,
+						'properties' => array( 'min' => 0.3, 'max' => 3, 'step' => 0.1 ),
+					),
+					'preloader_logo_still' => array(
+						'type'      => 'upload',
+						'files_ext' => array( 'jpg', 'jpeg', 'png', 'webp', 'gif', 'svg' ),
+						'label'     => __( 'Still logo (optional)', 'fw' ),
+						'desc'      => __( 'For an animated logo: a plain picture of its final frame. It shows at once while the animation loads, and alone on phones, slow connections and for visitors who ask for less motion (then the Lottie or Rive player is not loaded at all). Without it, phones show the header logo.', 'fw' ),
+						'value'     => array(),
 					),
 					'preloader_handoff' => array(
 						'label'        => __( 'Fly the logo into the header', 'fw' ),

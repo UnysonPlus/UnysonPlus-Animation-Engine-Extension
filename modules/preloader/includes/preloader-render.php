@@ -38,6 +38,24 @@ add_action( 'wp_enqueue_scripts', function () {
 		'handoffDur' => min( 2, max( 0.3, $s['handoff_dur'] ) ),
 		'handoffTo'  => $s['handoff_target'],
 	);
+	// Animated logo: how it plays, and the player it needs (only that one; loaded by the runtime itself).
+	if ( in_array( $s['logo_kind'], array( 'svg', 'video', 'lottie', 'rive' ), true ) ) {
+		$cfg['logo'] = array(
+			'kind'  => $s['logo_kind'],
+			'loop'  => $s['logo_loop'],
+			'wait'  => $s['logo_wait'],
+			'len'   => min( 3, max( 0.3, $s['logo_len'] ) ),
+			'still' => '' !== $s['logo_still'],
+		);
+		$libs = function_exists( 'fw_get_framework_directory_uri' ) ? fw_get_framework_directory_uri( '/static/libs' ) : '';
+		$fwv  = function_exists( 'fw' ) ? fw()->manifest->get_version() : $ver;
+		if ( 'lottie' === $s['logo_kind'] ) {
+			$cfg['logo']['player'] = $libs . '/lottie/lottie.min.js?ver=' . $fwv;
+		} elseif ( 'rive' === $s['logo_kind'] ) {
+			$cfg['logo']['player'] = $libs . '/rive/rive.js?ver=' . $fwv;
+			$cfg['logo']['wasm']   = $libs . '/rive/rive.wasm';
+		}
+	}
 	wp_add_inline_script( 'upw-preloader', 'window.upwPreloaderCfg=' . wp_json_encode( $cfg ) . ';', 'before' );
 
 	// Custom (code) style — inject the admin-authored CSS + JS. CSS rides the overlay stylesheet; JS is
@@ -63,8 +81,22 @@ add_action( 'wp_body_open', function () {
 	$vars = '--pl-bg:' . $bg . ';--pl-accent:' . $accent . ';--pl-fade:' . rtrim( rtrim( number_format( max( 0.1, $s['fade'] ), 2, '.', '' ), '0' ), '.' ) . 's;';
 
 	$logo = '';
+	$kind = $s['logo_kind'];
 	if ( $s['logo'] !== '' ) {
-		$logo = '<img class="upw-pl-logo" src="' . esc_url( $s['logo'] ) . '" alt="" />';
+		$still = '' !== $s['logo_still'] ? '<img class="upw-pl-still" src="' . esc_url( $s['logo_still'] ) . '" alt="" />' : '';
+		if ( 'image' === $kind ) {
+			$logo = '<img class="upw-pl-logo" src="' . esc_url( $s['logo'] ) . '" alt="" />';
+		} elseif ( 'svg' === $kind ) {
+			// An animated SVG plays inside a plain <img> (its CSS / SMIL runs; scripts never do).
+			$logo = '<img class="upw-pl-logo upw-pl-logo--anim" data-kind="svg" src="' . esc_url( $s['logo'] ) . '" alt="" />';
+		} elseif ( 'video' === $kind ) {
+			$logo = '<span class="upw-pl-logo upw-pl-logo--anim upw-pl-logo--box" data-kind="video">' . $still
+				. '<video class="upw-pl-player" src="' . esc_url( $s['logo'] ) . '" muted playsinline autoplay preload="auto"'
+				. ( $s['logo_loop'] ? ' loop' : '' ) . ' aria-hidden="true" tabindex="-1"></video></span>';
+		} else {
+			// Lottie / Rive: an empty box the runtime fills once the player has loaded (only then).
+			$logo = '<span class="upw-pl-logo upw-pl-logo--anim upw-pl-logo--box" data-kind="' . esc_attr( $kind ) . '" data-src="' . esc_url( $s['logo'] ) . '">' . $still . '</span>';
+		}
 	}
 
 	if ( $style === 'custom' ) {
@@ -82,7 +114,7 @@ add_action( 'wp_body_open', function () {
 			: '<div class="upw-pl-center">' . $logo . $inner . '</div>';
 	}
 
-	echo '<div class="upw-preloader upw-pl--' . esc_attr( $style ) . '" style="' . esc_attr( $vars ) . '" role="status" aria-label="' . esc_attr__( 'Loading', 'fw' ) . '">'
+	echo '<div class="upw-preloader upw-pl--' . esc_attr( $style ) . '" style="' . esc_attr( $vars ) . '" aria-hidden="true">'
 		. $content // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — built from esc_url + whitelisted markup
 		. '</div>'
 		// Belt: with JS disabled the runtime never dismisses the overlay — hide it so the page is

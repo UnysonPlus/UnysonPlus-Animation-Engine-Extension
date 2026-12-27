@@ -59,6 +59,28 @@ if ( ! function_exists( 'upw_preloader_inner' ) ) :
 	}
 endif;
 
+/**
+ * Whether an SVG logo animates by itself (CSS keyframes or SMIL), read from the uploaded file. A still
+ * SVG is treated like any picture (the Logo pulse style pulses it); an animated one is left to play.
+ */
+if ( ! function_exists( 'upw_preloader_svg_animates' ) ) :
+	function upw_preloader_svg_animates( $url ) {
+		$path = '';
+		$id   = function_exists( 'attachment_url_to_postid' ) ? (int) attachment_url_to_postid( $url ) : 0;
+		if ( $id ) {
+			$path = (string) get_attached_file( $id );
+		} else {
+			$up = wp_get_upload_dir();
+			if ( 0 === strpos( $url, $up['baseurl'] ) ) { $path = $up['basedir'] . substr( $url, strlen( $up['baseurl'] ) ); }
+		}
+		if ( '' === $path || ! is_readable( $path ) || filesize( $path ) > 2 * 1024 * 1024 ) {
+			return false;
+		}
+		$svg = (string) file_get_contents( $path );
+		return (bool) preg_match( '~@keyframes|<animate|<set\b|animation\s*:~i', $svg );
+	}
+endif;
+
 /** Resolve + cache the preloader settings for this request. */
 if ( ! function_exists( 'upw_preloader_settings' ) ) :
 	function upw_preloader_settings() {
@@ -81,6 +103,15 @@ if ( ! function_exists( 'upw_preloader_settings' ) ) :
 		}
 		$logo = $get( 'preloader_logo', array() );
 		$logo_url = is_array( $logo ) ? ( isset( $logo['url'] ) ? $logo['url'] : '' ) : (string) $logo;
+		$still = $get( 'preloader_logo_still', array() );
+		$still_url = is_array( $still ) ? ( isset( $still['url'] ) ? $still['url'] : '' ) : (string) $still;
+		// What kind of logo it is, by the file's extension: image (incl. an animated SVG), lottie, rive or video.
+		$ext  = strtolower( pathinfo( (string) wp_parse_url( $logo_url, PHP_URL_PATH ), PATHINFO_EXTENSION ) );
+		$kind = 'image';
+		if ( 'svg' === $ext ) { $kind = upw_preloader_svg_animates( $logo_url ) ? 'svg' : 'image'; }
+		elseif ( in_array( $ext, array( 'json', 'lottie' ), true ) ) { $kind = 'lottie'; }
+		elseif ( 'riv' === $ext ) { $kind = 'rive'; }
+		elseif ( in_array( $ext, array( 'mp4', 'webm' ), true ) ) { $kind = 'video'; }
 
 		$s = array(
 			'enabled' => ( $on === 'yes' ),
@@ -94,6 +125,11 @@ if ( ! function_exists( 'upw_preloader_settings' ) ) :
 			'bg'      => function_exists( 'sc_color_to_css' ) ? sc_color_to_css( $get( 'preloader_bg', '#0b1220' ), '#0b1220' ) : '#0b1220',
 			'accent'  => function_exists( 'sc_color_to_css' ) ? sc_color_to_css( $get( 'preloader_accent', '#2f74e6' ), '#2f74e6' ) : '#2f74e6',
 			'logo'    => $logo_url,
+			'logo_kind'   => '' === $logo_url ? '' : $kind,
+			'logo_still'  => $still_url,
+			'logo_loop'   => ( 'loop' === $get( 'preloader_logo_play', 'once' ) ),
+			'logo_wait'   => ( 'yes' === $get( 'preloader_logo_wait', 'no' ) ),
+			'logo_len'    => (float) $get( 'preloader_logo_length', 1.2 ),
 			'min'     => (float) $get( 'preloader_min', 0.4 ),
 			'fade'    => (float) $get( 'preloader_fade', 0.5 ),
 			'handoff'        => ( 'yes' === $get( 'preloader_handoff', 'no' ) ),

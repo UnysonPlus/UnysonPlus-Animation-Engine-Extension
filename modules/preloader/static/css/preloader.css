@@ -15,6 +15,15 @@ html.upw-pl-lock { overflow: hidden; }
 .upw-preloader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
 .upw-pl-center { display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .upw-pl-logo { max-width: 170px; max-height: 92px; height: auto; width: auto; display: block; }
+/* Animated logo (Lottie / Rive / video): a fixed box the player fills, sized by --pl-logo-w / --pl-logo-h. The
+   optional still picture shows in it at once and steps aside when the animation has its first frame. */
+.upw-pl-logo--box { position: relative; width: var(--pl-logo-w, 220px); height: var(--pl-logo-h, 120px); max-width: 80vw; max-height: none; }
+.upw-pl-logo--box > .upw-pl-still, .upw-pl-logo--box > .upw-pl-player, .upw-pl-logo--box > svg, .upw-pl-logo--box > canvas {
+	position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block;
+}
+.upw-pl-logo--box.is-playing > .upw-pl-still { visibility: hidden; }
+.upw-pl-logo--box[data-kind="video"]:not(.is-playing) > .upw-pl-player { opacity: 0; }
+.upw-pl-logo--box.is-still > .upw-pl-player { display: none; }
 
 /* --- spinner --- */
 .upw-pl-spinner { width: 46px; height: 46px; border: 4px solid rgba(255, 255, 255, .18); border-top-color: var(--pl-accent, #2f74e6); border-radius: 50%; animation: upw-pl-spin .8s linear infinite; }
@@ -111,7 +120,7 @@ html.upw-pl-lock { overflow: hidden; }
 .upw-pl--curtain.is-done .upw-pl-center { opacity: 0; }
 
 /* --- logo pulse --- */
-.upw-pl--logo .upw-pl-logo { animation: upw-pl-pulse 1.2s ease-in-out infinite; }
+.upw-pl--logo .upw-pl-logo:not(.upw-pl-logo--anim) { animation: upw-pl-pulse 1.2s ease-in-out infinite; }
 @keyframes upw-pl-pulse { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.06); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
