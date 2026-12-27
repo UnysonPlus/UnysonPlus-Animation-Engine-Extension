@@ -186,6 +186,18 @@
 			'vec3 col=vec3(pic(uv+off*0.12).r,pic(uv).g,pic(uv-off*0.12).b);' +
 			'col+=a*0.25;gl_FragColor=vec4(col,1.0);}',
 
+		// Smear image: the pointer drags the picture behind it into a soft motion blur that settles again. The same
+		// velocity field as the fluid (barely carried along, so it stays a streak, not a swirl); each pixel is averaged
+		// along the field's direction, nearest samples weighted most. uP1 strength.
+		image_smear: COVER +
+			'uniform sampler2D uField;' +
+			'void main(){vec2 v=(texture2D(uField,vUv).xy-0.5)*4.0;vec2 d=v*0.1*uP1;' +
+			'if(dot(d,d)<1e-7){gl_FragColor=vec4(pic(vUv),1.0);return;}' +
+			'float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);' +
+			'vec3 c=vec3(0.0);float wt=0.0;' +
+			'for(int i=0;i<24;i++){float f=(float(i)+j)/24.0;float w=1.0-f*0.75;c+=pic(vUv-d*(0.1+f))*w;wt+=w;}' +
+			'gl_FragColor=vec4(c/wt,1.0);}',
+
 		// Ripple image: up to DROPS rings (uDrops: x, y, start time, amplitude) push the pixels outward as they spread.
 		// uP1 strength, uP2 ring size, uP3 speed.
 		image_ripple: COVER +
@@ -215,7 +227,7 @@
 			'gl_FragColor=vec4(col,1.0);}'
 	};
 
-	var IMAGE_FX = ['image_fluid', 'image_ripple', 'image_halftone'];
+	var IMAGE_FX = ['image_fluid', 'image_smear', 'image_ripple', 'image_halftone'];
 	function isImageFx(p) { return IMAGE_FX.indexOf(p) >= 0; }
 
 	function isShaderPreset(p) { return FRAG.hasOwnProperty(p); }
@@ -621,6 +633,7 @@
 			case 'black_hole':    t = [num(o.hole_size, 0.16), num(o.spin_speed, 0.4), num(o.disc_glow, 0.7)]; break;
 			case 'clouds':        t = [num(o.coverage, 0.5), num(o.drift_speed, 0.3), num(o.softness, 0.5)]; break;
 			case 'image_fluid':   t = [num(o.strength, 0.5), 0, 0]; break;
+			case 'image_smear':   t = [num(o.strength, 0.6), 0, 0]; break;
 			case 'image_ripple':  t = [num(o.strength, 0.6), num(o.ring_size, 0.5), num(o.speed, 0.5)]; break;
 			case 'image_halftone': t = [num(o.dot_size, 10), (o.ink === 'ink' ? 1 : 0), num(o.motion, 0.3)]; break;
 			default:              t = [0, 0, 0];
@@ -652,7 +665,7 @@
 			for (var di = 0; di < DROPS; di++) { drops.push(new THREE.Vector4(0, 0, -99, 0)); }
 			uniforms.uDrops = { value: drops };
 		}
-		if (cfg.preset === 'image_fluid') { uniforms.uField = { value: null }; }
+		if (cfg.preset === 'image_fluid' || cfg.preset === 'image_smear') { uniforms.uField = { value: null }; }
 		if (cfg.preset === 'image_halftone') { var lv = parseFloat((cfg.presetOpts || {}).lens); uniforms.uLens = { value: isNaN(lv) ? 140 : lv }; }
 		var mat = new THREE.ShaderMaterial({
 			vertexShader: QUAD_VS,
@@ -711,7 +724,7 @@
 				if (!video) { tex = still; still = null; }
 			}
 		}
-		var fluid = (cfg.preset === 'image_fluid') ? makeFluid(cfg, uniforms) : null;
+		var fluid = (cfg.preset === 'image_fluid' || cfg.preset === 'image_smear') ? makeFluid(cfg, uniforms) : null;
 		return { object: new THREE.Mesh(geo, mat), uniforms: uniforms, geometry: geo, material: mat, texture: tex, still: still, shader: true, txState: txState, ready: ready, video: video, fluid: fluid };
 	}
 
@@ -720,8 +733,10 @@
 	// as v * 0.25 + 0.5, and a fixed drain (not only a multiply) makes sure small values reach exactly zero.
 	function makeFluid(cfg, displayUniforms) {
 		var o = cfg.presetOpts || {};
-		var brush = parseFloat(o.brush); if (!isFinite(brush)) { brush = 0.5; }
-		var linger = parseFloat(o.linger); if (!isFinite(linger)) { linger = 0.5; }
+		var smear = cfg.preset === 'image_smear';
+		// Smear: Width is the brush, and Settle is the opposite of Linger (higher = back to rest sooner).
+		var brush = parseFloat(smear ? o.width : o.brush); if (!isFinite(brush)) { brush = 0.5; }
+		var linger = smear ? 1 - parseFloat(o.settle) : parseFloat(o.linger); if (!isFinite(linger)) { linger = 0.5; }
 		var W = 128, H = 128;
 		var opts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false };
 		var rtA = new THREE.WebGLRenderTarget(W, H, opts), rtB = new THREE.WebGLRenderTarget(W, H, opts);
@@ -732,16 +747,17 @@
 			uRadius: { value: 0.002 + brush * 0.012 },
 			uDecay:  { value: 0.93 + linger * 0.06 },
 			uAspect: { value: 1 },
-			uTexel:  { value: new THREE.Vector2(1 / W, 1 / H) }
+			uTexel:  { value: new THREE.Vector2(1 / W, 1 / H) },
+			uAdv:    { value: smear ? 0.6 : 3.0 }
 		};
 		var mat = new THREE.ShaderMaterial({
 			vertexShader: QUAD_VS,
 			fragmentShader: [
 				'precision highp float; varying vec2 vUv;',
 				'uniform sampler2D uPrev; uniform vec2 uPoint; uniform vec2 uForce; uniform float uRadius;',
-				'uniform float uDecay; uniform float uAspect; uniform vec2 uTexel;',
+				'uniform float uDecay; uniform float uAspect; uniform vec2 uTexel; uniform float uAdv;',
 				'vec2 rd(vec2 uv){return (texture2D(uPrev,uv).xy-0.5)*4.0;}',
-				'void main(){vec2 v0=rd(vUv);vec2 back=vUv-v0*uTexel*3.0;',
+				'void main(){vec2 v0=rd(vUv);vec2 back=vUv-v0*uTexel*uAdv;',
 				'vec2 v=rd(back)*0.6+(rd(back+vec2(uTexel.x,0.0))+rd(back-vec2(uTexel.x,0.0))+rd(back+vec2(0.0,uTexel.y))+rd(back-vec2(0.0,uTexel.y)))*0.1;',
 				'v*=uDecay;float l=length(v);v=l>0.012?v*(l-0.012)/l:vec2(0.0);',
 				'vec2 d=(vUv-uPoint)*vec2(uAspect,1.0);v+=uForce*exp(-dot(d,d)/uRadius);',
@@ -1171,6 +1187,8 @@
 				pt.x = x; pt.y = y; pt.last = clock.getElapsedTime();
 				if (e.type === 'pointerdown') { addDrop(x, y, 1.2); }
 			};
+			// Image effects in a box: a sideways finger drag works the effect, an up-down one still scrolls the page.
+			if (!bgMode && isImageFx(cfg.preset) && !REDUCE) { root.style.touchAction = 'pan-y'; }
 			ptTarget.addEventListener('pointermove', onPt, { passive: true });
 			ptTarget.addEventListener('pointerdown', onPt, { passive: true });
 			if (!bgMode) { onPtLeave = function () { pt.last = -99; }; root.addEventListener('pointerleave', onPtLeave); }
@@ -1194,7 +1212,7 @@
 				u.uPoint.value.y += (pt.y - u.uPoint.value.y) * 0.3;
 				// Fluid image: move the brush (the pointer, or a slow figure-of-eight when idle) and step the field.
 				if (built.fluid) {
-					var bx = u.uPoint.value.x, by = u.uPoint.value.y, stir = fxOpts.auto !== 'no';
+					var bx = u.uPoint.value.x, by = u.uPoint.value.y, stir = (cfg.preset === 'image_smear') ? fxOpts.auto === 'yes' : fxOpts.auto !== 'no';
 					if (idle && stir) { var at = t * 0.35; bx = 0.5 + 0.32 * Math.sin(at * 1.3); by = 0.5 + 0.28 * Math.sin(at * 2.1 + 1.0); }
 					var fdx = bx - fl.px, fdy = by - fl.py; fl.px = bx; fl.py = by;
 					if (REDUCE || fl.first || (idle && !stir) || Math.abs(fdx) + Math.abs(fdy) > 0.15) { fdx = 0; fdy = 0; }

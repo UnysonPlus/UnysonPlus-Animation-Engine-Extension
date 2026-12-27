@@ -35,7 +35,7 @@ if ( ! function_exists( 'sc_webgl_object_render' ) ) {
 		// labels the element, and the picture doubles as the still fallback (no WebGL) when no poster is set.
 		$fx_alt  = '';
 		$fx_img  = '';
-		$is_fx   = in_array( $preset, array( 'image_fluid', 'image_ripple', 'image_halftone' ), true );
+		$is_fx   = in_array( $preset, array( 'image_fluid', 'image_smear', 'image_ripple', 'image_halftone' ), true );
 		if ( $is_fx ) {
 			$img = isset( $preset_opts['image'] ) && is_array( $preset_opts['image'] ) ? $preset_opts['image'] : array();
 			$vid = isset( $preset_opts['video'] ) && is_array( $preset_opts['video'] ) ? $preset_opts['video'] : array();

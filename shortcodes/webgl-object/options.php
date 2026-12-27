@@ -92,6 +92,7 @@ $options = [
 										'attr'    => [ 'label' => __( 'Image effects (your photo or video)', 'fw' ) ],
 										'choices' => [
 											'image_fluid'    => __( 'Fluid: the pointer stirs the picture', 'fw' ),
+											'image_smear'    => __( 'Smear: the pointer drags the picture into a blur', 'fw' ),
 											'image_ripple'   => __( 'Ripple: rings push the picture outward', 'fw' ),
 											'image_halftone' => __( 'Halftone: the picture redrawn as dots', 'fw' ),
 										],
@@ -520,6 +521,37 @@ $options = [
 									'right-choice' => [ 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ],
 									'left-choice'  => [ 'value' => 'no',  'label' => __( 'No', 'fw' ) ],
 									'value'        => 'yes',
+								],
+							] ),
+							'image_smear' => array_merge( $upw_webgl_media(), [
+								'strength' => [
+									'type'       => 'slider',
+									'label'      => __( 'Strength', 'fw' ),
+									'desc'       => __( 'How far the picture is dragged behind the pointer.', 'fw' ),
+									'value'      => 0.6,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+								'width' => [
+									'type'       => 'slider',
+									'label'      => __( 'Width', 'fw' ),
+									'desc'       => __( 'How wide a band of the picture the pointer catches.', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0.1, 'max' => 1, 'step' => 0.05 ],
+								],
+								'settle' => [
+									'type'       => 'slider',
+									'label'      => __( 'Settle speed', 'fw' ),
+									'desc'       => __( 'How fast the blur fades and the picture comes back sharp.', 'fw' ),
+									'value'      => 0.5,
+									'properties' => [ 'min' => 0, 'max' => 1, 'step' => 0.05 ],
+								],
+								'auto' => [
+									'type'         => 'switch',
+									'label'        => __( 'Smear by itself', 'fw' ),
+									'desc'         => __( 'When nobody is pointing, a slow stroke drags the picture now and then. On phones the finger drags it.', 'fw' ),
+									'right-choice' => [ 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ],
+									'left-choice'  => [ 'value' => 'no',  'label' => __( 'No', 'fw' ) ],
+									'value'        => 'no',
 								],
 							] ),
 							'image_ripple' => array_merge( $upw_webgl_media(), [

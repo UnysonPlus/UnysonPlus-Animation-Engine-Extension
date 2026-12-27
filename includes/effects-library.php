@@ -327,6 +327,23 @@ if ( ! function_exists( 'upw_effects_library' ) ) {
 				) ) ) ),
 			),
 			array(
+				'id'    => 'motion-smear',
+				'title' => __( 'Motion Smear', 'fw' ),
+				'desc'  => __( 'The pointer drags your photo or video into a soft motion blur that settles sharp again.', 'fw' ),
+				'cat'   => 'pictures',
+				'demo'  => $demo . 'shader-effects/#fx-smear',
+				'docs'  => $docs . 'webgl-object#image-smear',
+				'phone' => __( 'Follows a finger; lower resolution', 'fw' ),
+				'reduced' => __( 'The photo, still', 'fw' ),
+				'weight'  => 'medium',
+				'needs'   => 'images',
+				'items' => $section( array( $el( 'webgl_object', array(
+					'style_preset' => array( 'preset' => 'image_smear' ),
+					'background'   => 'solid', 'bg_color' => $col( '#0b0f1a' ), 'dpr_cap' => '1.5',
+					'placement'    => array( 'mode' => 'inline', 'inline' => array( 'height' => '520' ) ),
+				) ) ) ),
+			),
+			array(
 				'id'    => 'gallery-handoff',
 				'title' => __( 'Gallery Handoff', 'fw' ),
 				'desc'  => __( 'One set of photos flies from a 3D ring into a wave grid, then a fan, as the page scrolls.', 'fw' ),
