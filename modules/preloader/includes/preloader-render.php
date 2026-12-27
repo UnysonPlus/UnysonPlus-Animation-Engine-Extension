@@ -56,6 +56,10 @@ add_action( 'wp_enqueue_scripts', function () {
 			$cfg['logo']['wasm']   = $libs . '/rive/rive.wasm';
 		}
 	}
+	// A logo reveal: the runtime waits for it before the flight (and runs it on a header text logo when no logo is set).
+	if ( 'none' !== $s['logo_reveal'] && ( '' === $s['logo_kind'] || 'image' === $s['logo_kind'] ) && 'custom' !== $s['style'] ) {
+		$cfg['reveal'] = array( 'mode' => $s['logo_reveal'], 'from' => $s['logo_reveal_from'], 'len' => min( 3, max( 0.3, $s['logo_len'] ) ) );
+	}
 	wp_add_inline_script( 'upw-preloader', 'window.upwPreloaderCfg=' . wp_json_encode( $cfg ) . ';', 'before' );
 
 	// Custom (code) style — inject the admin-authored CSS + JS. CSS rides the overlay stylesheet; JS is
@@ -79,13 +83,24 @@ add_action( 'wp_body_open', function () {
 	$bg     = preg_replace( '/[^#0-9a-zA-Z(),.%\s-]/', '', $s['bg'] );
 
 	$vars = '--pl-bg:' . $bg . ';--pl-accent:' . $accent . ';--pl-fade:' . rtrim( rtrim( number_format( max( 0.1, $s['fade'] ), 2, '.', '' ), '0' ), '.' ) . 's;';
+	$vars .= '--pl-rev:' . rtrim( rtrim( number_format( min( 3, max( 0.3, $s['logo_len'] ) ), 2, '.', '' ), '0' ), '.' ) . 's;';
 
 	$logo = '';
 	$kind = $s['logo_kind'];
 	if ( $s['logo'] !== '' ) {
 		$still = '' !== $s['logo_still'] ? '<img class="upw-pl-still" src="' . esc_url( $s['logo_still'] ) . '" alt="" />' : '';
 		if ( 'image' === $kind ) {
-			$logo = '<img class="upw-pl-logo" src="' . esc_url( $s['logo'] ) . '" alt="" />';
+			$rev = $s['logo_reveal'];
+			$svg = ( 'draw' === $rev || 'letters' === $rev ) ? upw_preloader_inline_svg( $s['logo'] ) : '';
+			if ( '' !== $svg ) {
+				// The shapes in the page, so the outline can draw / the letters rise from the first paint.
+				$logo = preg_replace( '~^<svg\b~', '<svg data-reveal="' . esc_attr( $rev ) . '"', $svg, 1 );
+			} else {
+				// Draw / letters on a picture (or an SVG that cannot be read) fade in instead.
+				$attr = 'none' === $rev ? '' : ' data-reveal="' . esc_attr( in_array( $rev, array( 'draw', 'letters' ), true ) ? 'fade' : $rev ) . '"'
+					. ( 'wipe' === $rev ? ' data-from="' . esc_attr( $s['logo_reveal_from'] ) . '"' : '' );
+				$logo = '<img class="upw-pl-logo" src="' . esc_url( $s['logo'] ) . '" alt=""' . upw_preloader_svg_img_size( $s['logo'] ) . $attr . ' />';
+			}
 		} elseif ( 'svg' === $kind ) {
 			// An animated SVG plays inside a plain <img> (its CSS / SMIL runs; scripts never do).
 			$logo = '<img class="upw-pl-logo upw-pl-logo--anim" data-kind="svg" src="' . esc_url( $s['logo'] ) . '" alt="" />';

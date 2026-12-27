@@ -23,7 +23,10 @@
 	// logo has played once, but never past capMs from the start, so the page is never held by the animation.
 	var LG = CFG.logo || null;
 	var box = el.querySelector('.upw-pl-logo--anim');
-	var animDone = !(LG && LG.wait && box && !reduce);
+	// A logo reveal (CSS, running since the first paint) always finishes before the logo flies: the screen waits for
+	// it, within the same cap.
+	var RV = (CFG.reveal && !reduce) ? CFG.reveal : null;
+	var animDone = !((LG && LG.wait && box && !reduce) || RV);
 	var capMs = Math.max(3000, minMs);
 	var pending = false, player = null;
 
@@ -211,6 +214,47 @@
 		var c = el.querySelector('.upw-pl-center');
 		if (c) { c.insertBefore(srcLogo, c.firstChild); }
 	}
+	// The reveal ends when its own CSS animations do (exact, wherever the first paint was); a timer stands in where the
+	// browser cannot list them. With no logo set, the header logo copy above gets the reveal: a text logo is split
+	// into letters for Letter by letter; a picture (or Draw on text) fades in.
+	function watchReveal(n) {
+		var list = [];
+		try { list = n.getAnimations ? n.getAnimations({ subtree: true }).filter(function (a) { return /^upw-pl-rev/.test(a.animationName || ''); }) : []; } catch (e) {}
+		if (list.length && window.Promise) {
+			Promise.all(list.map(function (a) { return a.finished; })).then(animEnded, animEnded);
+		} else {
+			setTimeout(animEnded, RV.len * 1000 + 50);
+		}
+	}
+	function splitLetters(n) {
+		var i = 0, walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT, null), texts = [], t;
+		while ((t = walker.nextNode())) { if (t.nodeValue.trim()) { texts.push(t); } }
+		texts.forEach(function (tn) {
+			var f = document.createDocumentFragment(), chars = Array.from ? Array.from(tn.nodeValue) : tn.nodeValue.split('');
+			chars.forEach(function (ch) {
+				var sp = document.createElement('span');
+				sp.className = 'upw-pl-ch';
+				sp.textContent = ch;
+				if (ch.trim()) { sp.style.setProperty('--i', i++); }
+				f.appendChild(sp);
+			});
+			tn.parentNode.replaceChild(f, tn);
+		});
+		n.style.setProperty('--n1', Math.max(1, i - 1));
+		return i;
+	}
+	if (RV) {
+		var rvNode = el.querySelector('.upw-pl-logo[data-reveal]');
+		if (!rvNode && srcLogo && srcLogo.classList.contains('upw-pl-logo--header')) {
+			rvNode = srcLogo;
+			var mode = RV.mode;
+			if ((mode === 'letters' && (srcLogo.tagName === 'IMG' || !splitLetters(srcLogo))) || mode === 'draw') { mode = 'fade'; }
+			if (mode === 'wipe') { srcLogo.setAttribute('data-from', RV.from || 'left'); }
+			srcLogo.setAttribute('data-reveal', mode);
+		}
+		if (rvNode) { watchReveal(rvNode); } else { animEnded(); }
+	}
+
 	function flyLogo() {
 		if (!target || !srcLogo || !srcLogo.animate || !document.body.animate) return;
 		var a = srcLogo.getBoundingClientRect(), b = target.getBoundingClientRect();

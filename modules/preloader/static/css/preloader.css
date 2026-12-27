@@ -120,11 +120,56 @@ html.upw-pl-lock { overflow: hidden; }
 .upw-pl--curtain.is-done .upw-pl-center { opacity: 0; }
 
 /* --- logo pulse --- */
-.upw-pl--logo .upw-pl-logo:not(.upw-pl-logo--anim) { animation: upw-pl-pulse 1.2s ease-in-out infinite; }
+.upw-pl--logo .upw-pl-logo:not(.upw-pl-logo--anim):not([data-reveal]) { animation: upw-pl-pulse 1.2s ease-in-out infinite; }
+
+/* --- logo reveals (the Kinetic Scenes ids: draw, letters, wipe, circle, pop). Plain CSS from the first paint; the
+   whole reveal lasts --pl-rev. Draw: the outline draws over the first 70% in the accent colour, the fill comes in from
+   59.5% and the drawn line fades as it does. Letters: each shape rises 35% of its own height, staggered over 55%. --- */
+.upw-pl-svg { display: block; overflow: visible; }
+.upw-pl-logo[data-reveal="draw"] .upw-pl-sh { stroke-dasharray: 1 1; animation: upw-pl-rev-draw var(--pl-rev, 1.2s) cubic-bezier(.215, .61, .355, 1) both; }
+.upw-pl-logo[data-reveal="draw"] .upw-pl-sh:not(.upw-pl-sh--own) { stroke: var(--pl-accent, #2f74e6); stroke-width: var(--pl-sw, 1.5px); }
+.upw-pl-logo[data-reveal="draw"] .upw-pl-sh--own { animation-name: upw-pl-rev-draw-own; }
+.upw-pl-logo[data-reveal="draw"] text.upw-pl-l { animation: upw-pl-rev-fade var(--pl-rev, 1.2s) ease-out both; }
+@keyframes upw-pl-rev-draw {
+	0% { stroke-dashoffset: 1; fill-opacity: 0; stroke-opacity: 1; }
+	59.5% { fill-opacity: 0; }
+	70% { stroke-dashoffset: 0; stroke-opacity: 1; }
+	100% { stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0; }
+}
+@keyframes upw-pl-rev-draw-own {
+	0% { stroke-dashoffset: 1; fill-opacity: 0; }
+	59.5% { fill-opacity: 0; }
+	70% { stroke-dashoffset: 0; }
+	100% { stroke-dashoffset: 0; fill-opacity: 1; }
+}
+.upw-pl-logo[data-reveal="letters"] .upw-pl-l, .upw-pl-logo[data-reveal="letters"] .upw-pl-ch {
+	transform-box: fill-box; transform-origin: 50% 100%;
+	animation: upw-pl-rev-rise calc(var(--pl-rev, 1.2s) * .45) cubic-bezier(.215, .61, .355, 1) both;
+	animation-delay: calc(var(--pl-rev, 1.2s) * .55 * var(--i, 0) / var(--n1, 1));
+}
+.upw-pl-ch { display: inline-block; white-space: pre; }
+@keyframes upw-pl-rev-rise { from { opacity: 0; transform: translateY(35%); } to { opacity: 1; transform: none; } }
+.upw-pl-logo[data-reveal="fade"] { animation: upw-pl-rev-fade var(--pl-rev, 1.2s) cubic-bezier(.215, .61, .355, 1) both; }
+@keyframes upw-pl-rev-fade { from { opacity: 0; } to { opacity: 1; } }
+.upw-pl-logo[data-reveal="pop"] { animation: upw-pl-rev-pop var(--pl-rev, 1.2s) cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes upw-pl-rev-pop { from { opacity: 0; transform: scale(.6); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+.upw-pl-logo[data-reveal="circle"] { animation: upw-pl-rev-circle var(--pl-rev, 1.2s) cubic-bezier(.215, .61, .355, 1) both; }
+@keyframes upw-pl-rev-circle { from { clip-path: circle(0% at 50% 50%); } to { clip-path: circle(71% at 50% 50%); } }
+.upw-pl-logo[data-reveal="wipe"] { animation: upw-pl-rev-wipe-l var(--pl-rev, 1.2s) cubic-bezier(.215, .61, .355, 1) both; }
+.upw-pl-logo[data-reveal="wipe"][data-from="right"] { animation-name: upw-pl-rev-wipe-r; }
+.upw-pl-logo[data-reveal="wipe"][data-from="up"] { animation-name: upw-pl-rev-wipe-u; }
+.upw-pl-logo[data-reveal="wipe"][data-from="down"] { animation-name: upw-pl-rev-wipe-d; }
+@keyframes upw-pl-rev-wipe-l { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes upw-pl-rev-wipe-r { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes upw-pl-rev-wipe-u { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes upw-pl-rev-wipe-d { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes upw-pl-pulse { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.06); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
 	.upw-pl-spinner, .upw-pl-dual::before, .upw-pl-dual::after, .upw-pl-grad, .upw-pl-orbit,
 	.upw-pl-bar, .upw-pl-dots span, .upw-pl-fade i, .upw-pl-bars i, .upw-pl-grid i,
 	.upw-pl-pulse, .upw-pl-ripple i, .upw-pl-square, .upw-pl--logo .upw-pl-logo { animation: none; }
+	/* Less motion: the finished logo, at once. */
+	.upw-pl-logo[data-reveal], .upw-pl-logo[data-reveal] .upw-pl-l, .upw-pl-logo[data-reveal] .upw-pl-ch { animation: none !important; }
+	.upw-pl-logo[data-reveal="draw"] .upw-pl-sh:not(.upw-pl-sh--own) { stroke: none; }
 }

@@ -123,6 +123,32 @@ add_filter( 'upw_anim_engine_module_tabs', function ( $tabs ) {
 						'desc'        => __( 'Shown above the animation (and centred for the Logo pulse style). A picture, or an animated logo: an SVG with its own animation, a Lottie (.json), a Rive (.riv) or a short muted video (.mp4 / .webm, a transparent WebM works). The Lottie and Rive players load only when the preloader uses one, and not on phones or slow connections (they show the Still logo below). Speed: an SVG or a video costs nothing; a Lottie very little; a Rive file needs a 2.4 MB player and lowers the desktop PageSpeed score, so avoid it on a site that must score 100.', 'fw' ),
 						'value'       => array(),
 					),
+					'preloader_logo_reveal' => array(
+						'type'    => 'select',
+						'label'   => __( 'Logo reveal', 'fw' ),
+						'desc'    => __( 'How a plain logo (a picture or a still SVG) appears: drawn as an outline that fills in, letter by letter, wiped in, opened from a circle, or popped in. It plays once, as soon as the loading screen shows; the screen waits for it (never past 3 seconds), then the logo flies to the header. Draw and Letter by letter need an SVG logo (Letter by letter wants each letter as its own shape; a text logo from the header also works); a picture fades in instead. Ignored for an animated logo. Costs nothing on PageSpeed: it is CSS, drawn from the first paint.', 'fw' ),
+						'value'   => 'none',
+						'choices' => array(
+							'none'    => __( 'None (the style decides)', 'fw' ),
+							'draw'    => __( 'Draw the outline, then fill', 'fw' ),
+							'letters' => __( 'Letter by letter', 'fw' ),
+							'wipe'    => __( 'Wipe in', 'fw' ),
+							'circle'  => __( 'Open from a circle', 'fw' ),
+							'pop'     => __( 'Pop in', 'fw' ),
+						),
+					),
+					'preloader_logo_reveal_from' => array(
+						'type'    => 'select',
+						'label'   => __( 'Wipe from', 'fw' ),
+						'desc'    => __( 'For the Wipe in reveal: the side it starts from.', 'fw' ),
+						'value'   => 'left',
+						'choices' => array(
+							'left'  => __( 'Left', 'fw' ),
+							'right' => __( 'Right', 'fw' ),
+							'up'    => __( 'Bottom (moving up)', 'fw' ),
+							'down'  => __( 'Top (moving down)', 'fw' ),
+						),
+					),
 					'preloader_logo_play' => array(
 						'type'    => 'select',
 						'label'   => __( 'Animated logo plays', 'fw' ),
@@ -143,8 +169,8 @@ add_filter( 'upw_anim_engine_module_tabs', function ( $tabs ) {
 					),
 					'preloader_logo_length' => array(
 						'type'       => 'slider',
-						'label'      => __( 'SVG animation length (s)', 'fw' ),
-						'desc'       => __( 'How long an animated SVG logo runs, used to know when it has ended. Lottie, Rive and video report their own end.', 'fw' ),
+						'label'      => __( 'Reveal / SVG animation length (s)', 'fw' ),
+						'desc'       => __( 'How long the logo reveal runs. For an animated SVG logo: how long it runs, used to know when it has ended (Lottie, Rive and video report their own end).', 'fw' ),
 						'value'      => 1.2,
 						'properties' => array( 'min' => 0.3, 'max' => 3, 'step' => 0.1 ),
 					),

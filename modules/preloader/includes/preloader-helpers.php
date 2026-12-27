@@ -63,8 +63,9 @@ endif;
  * Whether an SVG logo animates by itself (CSS keyframes or SMIL), read from the uploaded file. A still
  * SVG is treated like any picture (the Logo pulse style pulses it); an animated one is left to play.
  */
-if ( ! function_exists( 'upw_preloader_svg_animates' ) ) :
-	function upw_preloader_svg_animates( $url ) {
+/** The file on disk behind an uploaded file's URL ('' when it is not a local upload). */
+if ( ! function_exists( 'upw_preloader_local_path' ) ) :
+	function upw_preloader_local_path( $url ) {
 		$path = '';
 		$id   = function_exists( 'attachment_url_to_postid' ) ? (int) attachment_url_to_postid( $url ) : 0;
 		if ( $id ) {
@@ -73,7 +74,23 @@ if ( ! function_exists( 'upw_preloader_svg_animates' ) ) :
 			$up = wp_get_upload_dir();
 			if ( 0 === strpos( $url, $up['baseurl'] ) ) { $path = $up['basedir'] . substr( $url, strlen( $up['baseurl'] ) ); }
 		}
-		if ( '' === $path || ! is_readable( $path ) || filesize( $path ) > 2 * 1024 * 1024 ) {
+		return ( '' !== $path && is_readable( $path ) ) ? $path : '';
+	}
+endif;
+
+/** A logo reveal id, as Kinetic Scenes names them (draw, letters, wipe, circle, pop; "iris" = circle). */
+if ( ! function_exists( 'upw_preloader_reveal_id' ) ) :
+	function upw_preloader_reveal_id( $v ) {
+		$v = strtolower( trim( (string) $v ) );
+		if ( 'iris' === $v ) { $v = 'circle'; }
+		return in_array( $v, array( 'draw', 'letters', 'wipe', 'circle', 'pop' ), true ) ? $v : 'none';
+	}
+endif;
+
+if ( ! function_exists( 'upw_preloader_svg_animates' ) ) :
+	function upw_preloader_svg_animates( $url ) {
+		$path = upw_preloader_local_path( $url );
+		if ( '' === $path || filesize( $path ) > 2 * 1024 * 1024 ) {
 			return false;
 		}
 		$svg = (string) file_get_contents( $path );
@@ -130,6 +147,8 @@ if ( ! function_exists( 'upw_preloader_settings' ) ) :
 			'logo_loop'   => ( 'loop' === $get( 'preloader_logo_play', 'once' ) ),
 			'logo_wait'   => ( 'yes' === $get( 'preloader_logo_wait', 'no' ) ),
 			'logo_len'    => (float) $get( 'preloader_logo_length', 1.2 ),
+			'logo_reveal'      => upw_preloader_reveal_id( $get( 'preloader_logo_reveal', 'none' ) ),
+			'logo_reveal_from' => in_array( $get( 'preloader_logo_reveal_from', 'left' ), array( 'left', 'right', 'up', 'down' ), true ) ? $get( 'preloader_logo_reveal_from', 'left' ) : 'left',
 			'min'     => (float) $get( 'preloader_min', 0.4 ),
 			'fade'    => (float) $get( 'preloader_fade', 0.5 ),
 			'handoff'        => ( 'yes' === $get( 'preloader_handoff', 'no' ) ),

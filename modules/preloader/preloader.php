@@ -26,5 +26,6 @@ if ( ! defined( 'UPW_PRELOADER_DIR' ) ) {
 }
 
 require_once __DIR__ . '/includes/preloader-helpers.php';   // must load first (settings + render use it)
+require_once __DIR__ . '/includes/preloader-svg.php';
 require_once __DIR__ . '/includes/preloader-settings.php';
 require_once __DIR__ . '/includes/preloader-render.php';
