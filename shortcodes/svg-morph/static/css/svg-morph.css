@@ -10,6 +10,7 @@
 	width: 100%;
 	height: auto;
 	overflow: visible;
+	max-width: min(100%, var(--morph-max, 100%));
 }
 .sc-svg-morph path {
 	transition: fill .3s ease, stroke .3s ease;
@@ -34,6 +35,8 @@
 .sc-svg-morph--left  svg { margin-inline: 0 auto; }
 .sc-svg-morph--center svg { margin-inline: auto; }
 .sc-svg-morph--right svg { margin-inline: auto 0; }
+.sc-svg-morph--center { margin-inline: auto; }
+.sc-svg-morph--right { margin-inline: auto 0; }
 
 @media (prefers-reduced-motion: reduce) {
 	.sc-svg-morph path { transition: none; }

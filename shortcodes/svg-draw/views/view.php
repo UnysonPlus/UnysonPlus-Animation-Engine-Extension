@@ -112,11 +112,18 @@ if ( ! function_exists( 'sc_svg_draw_render' ) ) {
 
 		$style = '--draw-stroke:' . esc_attr( $stroke ) . '; --draw-width:' . esc_attr( $width ) . 'px;';
 		if ( $fill_after ) { $style .= ' --draw-fill:' . esc_attr( $fill ) . ';'; }
-		if ( $max_width > 0 ) { $style .= ' max-width:' . $max_width . 'px;'; }
+		if ( $max_width > 0 ) { $style .= ' max-width:' . $max_width . 'px; --draw-max:' . $max_width . 'px;'; }
 
-		$classes = 'sc-svg-draw sc-svg-draw--' . esc_attr( $align );
+		// The Advanced tab (CSS ID and class, custom CSS, position) and the Live Editor's item id.
+		$wrap = function_exists( 'sc_build_wrapper_attr' ) ? (array) sc_build_wrapper_attr( $atts ) : array();
+		$wcls = isset( $wrap['class'] ) ? ' ' . trim( (string) $wrap['class'] ) : '';
+		if ( ! empty( $wrap['style'] ) ) { $style .= ' ' . rtrim( (string) $wrap['style'], '; ' ) . ';'; }
+		$wid  = isset( $wrap['id'] ) && '' !== $wrap['id'] ? ' id="' . esc_attr( $wrap['id'] ) . '"' : '';
+		unset( $wrap['class'], $wrap['style'], $wrap['id'] );
+		$wrest = ( $wrap && function_exists( 'fw_attr_to_html' ) ) ? ' ' . fw_attr_to_html( $wrap ) : '';
+		$classes = 'sc-svg-draw sc-svg-draw--' . esc_attr( $align ) . esc_attr( $wcls );
 
-		$out  = '<div class="' . $classes . '" style="' . $style . '"';
+		$out  = '<div' . $wid . ' class="' . $classes . '" style="' . esc_attr( $style ) . '"' . $wrest;
 		$out .= ' data-draw-trigger="' . esc_attr( $trigger ) . '"';
 		$out .= ' data-draw-duration="' . esc_attr( $duration ) . '"';
 		$out .= ' data-draw-stagger="' . esc_attr( $stagger ) . '"';

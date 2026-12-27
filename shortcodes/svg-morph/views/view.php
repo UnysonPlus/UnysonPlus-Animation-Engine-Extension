@@ -146,12 +146,19 @@ if ( ! function_exists( 'sc_svg_morph_render' ) ) {
 		$stroke = function_exists( 'sc_color_to_css' ) ? sc_color_to_css( sc_get( 'stroke_color', $atts, '' ), '#2f74e6' ) : '#2f74e6';
 
 		$style  = '--morph-fill:' . esc_attr( $fill ) . '; --morph-stroke:' . esc_attr( $stroke ) . '; --morph-width:' . esc_attr( $width ) . 'px;';
-		if ( $max_w > 0 ) { $style .= ' max-width:' . $max_w . 'px;'; }
+		if ( $max_w > 0 ) { $style .= ' max-width:' . $max_w . 'px; --morph-max:' . $max_w . 'px;'; }
 
 		$json   = wp_json_encode( array_values( $paths ) );
 		$timing = wp_json_encode( array_values( $timing ) );
 
-		$out  = '<div class="sc-svg-morph sc-svg-morph--' . esc_attr( $render ) . ' sc-svg-morph--' . esc_attr( $align ) . '" style="' . $style . '"';
+		// The Advanced tab (CSS ID and class, custom CSS, position) and the Live Editor's item id.
+		$wrap = function_exists( 'sc_build_wrapper_attr' ) ? (array) sc_build_wrapper_attr( $atts ) : array();
+		$wcls = isset( $wrap['class'] ) ? ' ' . trim( (string) $wrap['class'] ) : '';
+		if ( ! empty( $wrap['style'] ) ) { $style .= ' ' . rtrim( (string) $wrap['style'], '; ' ) . ';'; }
+		$wid  = isset( $wrap['id'] ) && '' !== $wrap['id'] ? ' id="' . esc_attr( $wrap['id'] ) . '"' : '';
+		unset( $wrap['class'], $wrap['style'], $wrap['id'] );
+		$wrest = ( $wrap && function_exists( 'fw_attr_to_html' ) ) ? ' ' . fw_attr_to_html( $wrap ) : '';
+		$out  = '<div' . $wid . ' class="sc-svg-morph sc-svg-morph--' . esc_attr( $render ) . ' sc-svg-morph--' . esc_attr( $align ) . esc_attr( $wcls ) . '" style="' . esc_attr( $style ) . '"' . $wrest;
 		$out .= ' data-shapes="' . esc_attr( $json ) . '"';
 		$out .= ' data-timing="' . esc_attr( $timing ) . '"';
 		$out .= ' data-trigger="' . esc_attr( $trigger ) . '"';

@@ -6,7 +6,9 @@
 .sc-svg-draw--left { text-align: left; }
 .sc-svg-draw--center { text-align: center; }
 .sc-svg-draw--right { text-align: right; }
+.sc-svg-draw--center { margin-inline: auto; }
+.sc-svg-draw--right { margin-inline: auto 0; }
 .sc-svg-draw svg {
-	display: inline-block; width: 100%; height: auto; max-width: 100%;
+	display: inline-block; width: 100%; height: auto; max-width: min(100%, var(--draw-max, 100%));
 	overflow: visible; vertical-align: middle;
 }

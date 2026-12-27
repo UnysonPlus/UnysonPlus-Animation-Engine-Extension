@@ -59,6 +59,8 @@ if ( ! function_exists( 'sc_particle_effects_render' ) ) {
 				break;
 			case 'dandelion':
 				$config['wind'] = $num( $p . 'wind', 0.5, 0, 1 );
+				$config['gust'] = sc_get( $p . 'gust', $atts, 'yes' ) !== 'no';
+				$config['gustPower'] = $num( $p . 'gust_strength', 0.6, 0.2, 1 );
 				break;
 			case 'filaments':
 				$config += array( 'strands' => (int) $num( $p . 'strands', 50, 10, 120 ), 'spread' => $num( $p . 'spread', 0.6, 0.1, 1 ) );

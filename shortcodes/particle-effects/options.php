@@ -69,6 +69,15 @@ $options = array(
 							),
 							'dandelion' => array(
 								'wind' => $ptcl_slider( __( 'Wind', 'fw' ), 0.5, 0, 1, 0.05, __( 'How many seeds blow away (they grow back). 0 keeps them all.', 'fw' ) ),
+								'gust'          => array(
+									'type'         => 'switch',
+									'label'        => __( 'A gust on click', 'fw' ),
+									'desc'         => __( 'A click or a tap blows the seeds near it away from where you pressed, and they grow back. Clicks on links and buttons do nothing.', 'fw' ),
+									'value'        => 'yes',
+									'left-choice'  => array( 'value' => 'no', 'label' => __( 'No', 'fw' ) ),
+									'right-choice' => array( 'value' => 'yes', 'label' => __( 'Yes', 'fw' ) ),
+								),
+								'gust_strength' => $ptcl_slider( __( 'Gust strength', 'fw' ), 0.6, 0.2, 1, 0.05, __( 'How far the gust reaches and how many seeds it takes.', 'fw' ) ),
 							),
 							'filaments' => array(
 								'strands' => $ptcl_slider( __( 'Strands', 'fw' ), 50, 10, 120, 5 ),

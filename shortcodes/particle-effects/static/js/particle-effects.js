@@ -214,10 +214,49 @@
 			x.quadraticCurveTo(cx + S * 0.25 - sway * S, cy + S * 1.1, cx - S * 0.1 - sway * S * 2, s.h + 10);
 			x.stroke();
 			stamp(s, cx, cy, S * 0.12, STEPS - 3, 0.9 * (1 - s.out));
+			// A gust (a click or tap): the seeds near it, more of them the closer, are blown away from the press.
+			var gust = s.gusts && s.gusts.length ? s.gusts.shift() : null, gR = gust ? S * (0.7 + s.gustPower * 1.5) : 0;
 			for (var i = 0; i < n; i++) {
 				var p = s.p[i], X = p.X * cs - p.Z * sn, Z = p.X * sn + p.Z * cs, Y = -p.Y;
 				var depth = 3.2 / (3.2 - Z), ph = fract(t / p.life + p.at), grow = 1, flown = 0, alpha = 0.35 + 0.35 * (Z + 1);
-				if (p.go < s.wind) {
+				if (gust && !p.blow) {
+					var gx = cx + X * S * 0.78 * depth - gust.x, gy = cy + Y * S * 0.78 * depth - gust.y, gd = Math.sqrt(gx * gx + gy * gy) || 1;
+					if (gd < gR && p.c < s.gustPower * 1.2 * (1 - gd / gR) + 0.15) {
+						p.blow = { t0: t, dx: gx / gd, dy: gy / gd, sp: 1 - gd / gR, dur: (1.2 + p.d * 1.2) * clamp(s.speed || 1, 0.3, 3) };
+					}
+				}
+				if (p.blow) {
+					var bb = (t - p.blow.t0) / p.blow.dur;
+					if (bb < 1) {
+						// Off on the gust: along the push, rising, turning upright, fading at the end.
+						var lean2 = smooth(bb * 3), far2 = bb * bb * 0.4 + bb * 0.6, reach = S * (1.4 + p.blow.sp * 1.6) * p.d;
+						var ux2 = X + (Math.sin(t * 0.9 + p.w) * 0.4 + p.blow.dx * 0.3 - X) * lean2, uy2 = Y + (-0.9 - Y) * lean2;
+						var len2 = S * 0.78 * depth, bx = cx + X * len2 + p.blow.dx * far2 * reach + Math.sin(t * 1.3 + p.w) * S * 0.05 * lean2;
+						var by = cy + Y * len2 + p.blow.dy * far2 * reach - far2 * S * 0.45;
+						var a2 = (0.35 + 0.35 * (Z + 1)) * (1 - smooth((bb - 0.55) / 0.45)) * (1 - s.out * 0.8);
+						if (a2 > 0.02) {
+							x.strokeStyle = 'rgb(' + s.ramp[clamp((p.c * 4 + 2) | 0, 0, STEPS - 1)] + ')';
+							x.globalAlpha = clamp(a2 * 0.55, 0, 1);
+							x.lineWidth = hair * s.unit * depth;
+							x.beginPath();
+							x.moveTo(bx - ux2 * len2 * 0.3, by - uy2 * len2 * 0.3);
+							x.lineTo(bx, by);
+							var base2 = Math.atan2(uy2, ux2), h2 = S * 0.17 * depth, flat2 = Math.hypot(ux2, uy2);
+							for (var k2 = -3; k2 <= 3; k2++) {
+								var b2 = base2 + k2 * (0.3 + (1 - Math.min(1, flat2)) * 0.55);
+								x.moveTo(bx, by);
+								x.lineTo(bx + Math.cos(b2) * h2, by + Math.sin(b2) * h2);
+							}
+							x.stroke();
+							stamp(s, bx, by, 1.7 * s.size * depth * s.unit, 0, a2);
+						}
+						continue;
+					}
+					// Then it grows back on the head.
+					var back = (t - p.blow.t0 - p.blow.dur) / (1.6 * clamp(s.speed || 1, 0.3, 3));
+					if (back >= 1) { p.blow = null; } else { ph = 0.02; grow = smooth(back); }
+				}
+				if (p.go < s.wind && !p.blow) {
 					grow = smooth(ph / 0.12);
 					flown = clamp((ph - 0.55) / 0.45, 0, 1);
 				}
@@ -723,6 +762,17 @@
 				s.over = true;
 			}, { passive: true });
 			host.addEventListener('pointerleave', function () { s.over = false; });
+		}
+
+		// Dandelion: a click or a tap is a gust (never on a link, a button or a field).
+		if (s.effect === 'dandelion' && s.gust && !s.still) {
+			s.gusts = [];
+			host.addEventListener('pointerdown', function (e) {
+				if (e.target && e.target.closest && e.target.closest('a,button,input,select,textarea,label,[role="button"]')) { return; }
+				var r = el.getBoundingClientRect();
+				if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { return; }
+				if (s.gusts.length < 3) { s.gusts.push({ x: e.clientX - r.left, y: e.clientY - r.top }); }
+			}, { passive: true });
 		}
 
 		var start = function () {
