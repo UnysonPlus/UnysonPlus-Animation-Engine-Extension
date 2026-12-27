@@ -273,6 +273,35 @@
 		'  gl_Position = projectionMatrix * mv;',
 		'}'
 	].join('\n');
+	// Particles that change shape (13k): each particle knows its place in up to three shapes (position, aB, aC)
+	// and a seed (a random direction + a delay). uMorph runs 0..(shapes-1) with the scroll: change k is under way
+	// while uMorph is between k and k+1. Particles set off a little apart (the delay) and fly out along their
+	// direction half-way (uScatter), so a ball bursts before it settles into a galaxy.
+	var QUADMORPH_VS = [
+		'attribute vec2 corner;',
+		'attribute vec3 aB;',
+		'attribute vec3 aC;',
+		'attribute vec4 aSeed;',
+		'uniform float uSize;',
+		'uniform float uMorph;',
+		'uniform float uScatter;',
+		'varying vec2 vC;',
+		'float stage(float k){',
+		'  float t = clamp(uMorph - k, 0.0, 1.0);',
+		'  float d = aSeed.w * 0.35;',
+		'  t = clamp((t - d) / 0.65, 0.0, 1.0);',
+		'  return t * t * (3.0 - 2.0 * t);',
+		'}',
+		'void main(){',
+		'  vC = corner;',
+		'  float a = stage(0.0), b = stage(1.0);',
+		'  vec3 p = mix(mix(position, aB, a), aC, b);',
+		'  p += aSeed.xyz * uScatter * (sin(3.14159265 * a) + sin(3.14159265 * b));',
+		'  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+		'  mv.xy += corner * uSize;',
+		'  gl_Position = projectionMatrix * mv;',
+		'}'
+	].join('\n');
 	var QUADCLOUD_FS = [
 		'precision highp float;',
 		'uniform vec3 uColor;',
@@ -802,6 +831,39 @@
 		return env;
 	}
 
+	// Where each of `count` particles sits in a formation, as a flat [x,y,z,…] array (deterministic per shape).
+	function formation(shape, count) {
+		var pos = new Float32Array(count * 3);
+		var rnd = (function () { var s = 2246; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(); // deterministic
+		var off = 2 / count, inc = Math.PI * (3 - Math.sqrt(5));
+		for (var i = 0; i < count; i++) {
+			var x3 = i * 3, X, Y, Z;
+			if (shape === 'galaxy') {            // a spiral galaxy — logarithmic arms, thin disk, tilted toward the camera
+				var arms = 4, t = i / count, arm = ( i % arms ) * ( 2 * Math.PI / arms );
+				var ang = t * 5.5 * Math.PI + arm + ( rnd() - 0.5 ) * 0.5, rad = Math.pow( t, 0.65 );
+				var gx = Math.cos( ang ) * rad, gy = Math.sin( ang ) * rad, gz = ( rnd() - 0.5 ) * 0.12 * ( 1 - rad * 0.7 );
+				// Disk in XY (faces the camera on +Z), tilted ~55° around X so it reads as a 3D spiral.
+				X = gx; Y = gy * 0.57 - gz * 0.82; Z = gy * 0.82 + gz * 0.57;
+			} else if (shape === 'ring') {       // a torus band
+				var u = rnd() * 6.2831853, v = rnd() * 6.2831853, Rr = 0.82, rr = 0.2;
+				X = ( Rr + rr * Math.cos( v ) ) * Math.cos( u ); Y = rr * Math.sin( v ); Z = ( Rr + rr * Math.cos( v ) ) * Math.sin( u );
+			} else if (shape === 'wave') {       // a rippling grid plane (tilted by rotation)
+				var side = Math.max( 2, Math.round( Math.sqrt( count ) ) ), gx = i % side, gz = ( i / side ) | 0;
+				X = ( gx / ( side - 1 ) - 0.5 ) * 2; Z = ( gz / ( side - 1 ) - 0.5 ) * 2; Y = Math.sin( X * 3.0 ) * Math.cos( Z * 3.0 ) * 0.22;
+			} else if (shape === 'cube') {       // a soft-edged volumetric cloud
+				X = ( rnd() - 0.5 ) * 2; Y = ( rnd() - 0.5 ) * 2; Z = ( rnd() - 0.5 ) * 2;
+			} else if (shape === 'helix') {      // a double helix
+				var strand = i % 2, hp = ( i >> 1 ) / Math.max( 1, count / 2 ), ha = hp * 9.0 * Math.PI + strand * Math.PI;
+				X = Math.cos( ha ) * 0.5; Z = Math.sin( ha ) * 0.5; Y = ( hp - 0.5 ) * 2;
+			} else {                             // sphere shell (fibonacci) — the default
+				var y = i * off - 1 + off / 2, r = Math.sqrt( Math.max( 0, 1 - y * y ) ), phi = i * inc;
+				X = Math.cos( phi ) * r; Y = y; Z = Math.sin( phi ) * r;
+			}
+			pos[ x3 ] = X; pos[ x3 + 1 ] = Y; pos[ x3 + 2 ] = Z;
+		}
+		return pos;
+	}
+
 	function buildMesh(cfg, env) {
 		var preset = cfg.preset || 'glass';
 		var opts = cfg.presetOpts || {};
@@ -814,36 +876,15 @@
 
 		if (preset === 'particles') {
 			var count = Math.max(500, Math.min(12000, opts.particle_count || 4000));
-			var pos = new Float32Array(count * 3);
 			// Particle FORMATION — the cloud's resting shape (the 3D path then auto-rotates / parallaxes it).
-			var shape = opts.shape || 'sphere';
-			var rnd = (function () { var s = 2246; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(); // deterministic
-			var off = 2 / count, inc = Math.PI * (3 - Math.sqrt(5));
-			for (var i = 0; i < count; i++) {
-				var x3 = i * 3, X, Y, Z;
-				if (shape === 'galaxy') {            // a spiral galaxy — logarithmic arms, thin disk, tilted toward the camera
-					var arms = 4, t = i / count, arm = ( i % arms ) * ( 2 * Math.PI / arms );
-					var ang = t * 5.5 * Math.PI + arm + ( rnd() - 0.5 ) * 0.5, rad = Math.pow( t, 0.65 );
-					var gx = Math.cos( ang ) * rad, gy = Math.sin( ang ) * rad, gz = ( rnd() - 0.5 ) * 0.12 * ( 1 - rad * 0.7 );
-					// Disk in XY (faces the camera on +Z), tilted ~55° around X so it reads as a 3D spiral.
-					X = gx; Y = gy * 0.57 - gz * 0.82; Z = gy * 0.82 + gz * 0.57;
-				} else if (shape === 'ring') {       // a torus band
-					var u = rnd() * 6.2831853, v = rnd() * 6.2831853, Rr = 0.82, rr = 0.2;
-					X = ( Rr + rr * Math.cos( v ) ) * Math.cos( u ); Y = rr * Math.sin( v ); Z = ( Rr + rr * Math.cos( v ) ) * Math.sin( u );
-				} else if (shape === 'wave') {       // a rippling grid plane (tilted by rotation)
-					var side = Math.max( 2, Math.round( Math.sqrt( count ) ) ), gx = i % side, gz = ( i / side ) | 0;
-					X = ( gx / ( side - 1 ) - 0.5 ) * 2; Z = ( gz / ( side - 1 ) - 0.5 ) * 2; Y = Math.sin( X * 3.0 ) * Math.cos( Z * 3.0 ) * 0.22;
-				} else if (shape === 'cube') {       // a soft-edged volumetric cloud
-					X = ( rnd() - 0.5 ) * 2; Y = ( rnd() - 0.5 ) * 2; Z = ( rnd() - 0.5 ) * 2;
-				} else if (shape === 'helix') {      // a double helix
-					var strand = i % 2, hp = ( i >> 1 ) / Math.max( 1, count / 2 ), ha = hp * 9.0 * Math.PI + strand * Math.PI;
-					X = Math.cos( ha ) * 0.5; Z = Math.sin( ha ) * 0.5; Y = ( hp - 0.5 ) * 2;
-				} else {                             // sphere shell (fibonacci) — the default
-					var y = i * off - 1 + off / 2, r = Math.sqrt( Math.max( 0, 1 - y * y ) ), phi = i * inc;
-					X = Math.cos( phi ) * r; Y = y; Z = Math.sin( phi ) * r;
-				}
-				pos[ x3 ] = X; pos[ x3 + 1 ] = Y; pos[ x3 + 2 ] = Z;
+			// With "Change shape on scroll" the later shapes are built too, one place per particle in each.
+			var shapes = [ opts.shape || 'sphere' ];
+			if (opts.morph === 'yes') {
+				if (opts.morph_to) { shapes.push(opts.morph_to); }
+				if (opts.morph_then && opts.morph_then !== 'none') { shapes.push(opts.morph_then); }
 			}
+			var sets = shapes.map(function (sh) { return formation(sh, count); });
+			var pos = sets[0], i;
 			// Expand each particle center into a camera-facing quad (4 verts + 2 triangles) — see QUADCLOUD_VS.
 			var V = count * 4, verts = new Float32Array(V * 3), corners = new Float32Array(V * 2);
 			var index = new Uint32Array(count * 6);
@@ -862,17 +903,45 @@
 			var pg = new THREE.BufferGeometry();
 			pg.setAttribute('position', new THREE.BufferAttribute(verts, 3)); // centre per vertex (Three.js needs `position` for the bounding sphere)
 			pg.setAttribute('corner', new THREE.BufferAttribute(corners, 2));
+			var morphing = sets.length > 1;
+			if (morphing) {
+				// Each vertex of a quad repeats its particle's places in the later shapes and its seed.
+				var vB = new Float32Array(V * 3), vC = new Float32Array(V * 3), seed = new Float32Array(V * 4);
+				var sB = sets[1], sC = sets[2] || sets[1];
+				var srnd = (function () { var q = 917; return function () { q = (q * 16807) % 2147483647; return q / 2147483647; }; })();
+				for (i = 0; i < count; i++) {
+					var u1 = srnd() * 2 - 1, th = srnd() * 6.2831853, rr = Math.sqrt(1 - u1 * u1), len = 0.4 + srnd() * 0.6, dl = srnd();
+					for (var k2 = 0; k2 < 4; k2++) {
+						var w = i * 4 + k2;
+						vB[ w * 3 ] = sB[ i * 3 ]; vB[ w * 3 + 1 ] = sB[ i * 3 + 1 ]; vB[ w * 3 + 2 ] = sB[ i * 3 + 2 ];
+						vC[ w * 3 ] = sC[ i * 3 ]; vC[ w * 3 + 1 ] = sC[ i * 3 + 1 ]; vC[ w * 3 + 2 ] = sC[ i * 3 + 2 ];
+						seed[ w * 4 ] = rr * Math.cos(th) * len; seed[ w * 4 + 1 ] = u1 * len; seed[ w * 4 + 2 ] = rr * Math.sin(th) * len; seed[ w * 4 + 3 ] = dl;
+					}
+				}
+				pg.setAttribute('aB', new THREE.BufferAttribute(vB, 3));
+				pg.setAttribute('aC', new THREE.BufferAttribute(vC, 3));
+				pg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+			}
 			pg.setIndex(new THREE.BufferAttribute(index, 1));
 			// Particle world radius from particle_size (0.005–0.08). The quad spans ±0.5·uSize.
 			var usz = Math.max(0.015, Math.min(0.14, (opts.particle_size || 0.02) * 1.8));
+			var pu = { uSize: { value: usz }, uColor: { value: new THREE.Color(colA) } };
+			if (morphing) { pu.uMorph = { value: 0 }; pu.uScatter = { value: Math.max(0, Math.min(2, parseFloat(opts.morph_scatter))) || 0 }; }
 			var pm = new THREE.ShaderMaterial({
-				vertexShader: QUADCLOUD_VS, fragmentShader: QUADCLOUD_FS,
-				uniforms: { uSize: { value: usz }, uColor: { value: new THREE.Color(colA) } },
+				vertexShader: morphing ? QUADMORPH_VS : QUADCLOUD_VS, fragmentShader: QUADCLOUD_FS,
+				uniforms: pu,
 				transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
 			});
 			var pmesh = new THREE.Mesh(pg, pm);
 			pmesh.frustumCulled = false; // billboard quads extend past the centre-based bounding sphere
-			return { object: pmesh, uniforms: null, geometry: pg, material: pm };
+			var morph = null;
+			if (morphing) {
+				var ms = Math.max(0, Math.min(95, isNaN(parseFloat(opts.morph_start)) ? 25 : parseFloat(opts.morph_start))) / 100;
+				var me = Math.max(5, Math.min(100, isNaN(parseFloat(opts.morph_end)) ? 75 : parseFloat(opts.morph_end))) / 100;
+				if (me <= ms + 0.02) { me = Math.min(1, ms + 0.05); }
+				morph = { u: pu.uMorph, steps: sets.length - 1, start: ms, end: me };
+			}
+			return { object: pmesh, uniforms: null, geometry: pg, material: pm, morph: morph };
 		}
 
 		var geo = new THREE.IcosahedronGeometry(1, detailFor(cfg.quality));
@@ -1193,6 +1262,14 @@
 				built.scene3d.frame(camera, prog, t, px, py);
 				renderer.render(scene, camera);
 				return;
+			}
+
+			// ---- Particles that change shape: the scroll sets the shape (eased toward it, so a flick of the wheel glides). ----
+			if (built.morph) {
+				var mr = root.getBoundingClientRect();
+				var mp = 1 - Math.max(0, Math.min(1, (mr.top + mr.height) / (window.innerHeight + mr.height)));
+				var mt = built.morph.steps * Math.max(0, Math.min(1, (mp - built.morph.start) / (built.morph.end - built.morph.start)));
+				built.morph.u.value += (mt - built.morph.u.value) * (REDUCE ? 0 : 0.08);
 			}
 
 			// ---- 3D object path. ----
