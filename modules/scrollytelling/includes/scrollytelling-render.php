@@ -191,6 +191,16 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) {
 		}
 	}
 
+	// Pixel Wipe: the square size, colour and how ragged the front is.
+	if ( 'pixel_wipe' === $mode ) {
+		$attr['data-story-pxw-size'] = esc_attr( (string) max( 8, min( 120, (int) ( $o['pxw_size'] ?? 32 ) ) ) );
+		$attr['data-story-pxw-rag']  = esc_attr( (string) max( 0, min( 100, (int) ( $o['pxw_ragged'] ?? 50 ) ) ) );
+		$col = function_exists( 'upw_interactions_colour' ) ? upw_interactions_colour( $o['pxw_colour'] ?? '' ) : trim( (string) ( $o['pxw_colour'] ?? '' ) );
+		if ( '' !== $col && preg_match( '/^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\)|var\(--[a-z0-9_-]+\))$/i', $col ) ) {
+			$attr['data-story-pxw-colour'] = esc_attr( $col );
+		}
+	}
+
 	// Directional styles: stamp the chosen direction (only when not the style default).
 	$dir = isset( $o['direction'] ) ? (string) $o['direction'] : 'auto';
 	if ( in_array( $mode, upw_scrollytelling_directional(), true ) && in_array( $dir, array( 'up', 'down', 'left', 'right' ), true ) ) {

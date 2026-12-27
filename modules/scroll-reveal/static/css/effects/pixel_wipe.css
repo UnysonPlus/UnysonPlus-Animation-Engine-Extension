@@ -1,0 +1,7 @@
+/* Animation Engine — Scroll Reveal "Pixel Wipe" (13j). The script adds .is-pxw-on, draws the wave of squares on
+ * .sc-pxw-canvas over the element and adds .is-pxw-shown once the element is covered. Without the script nothing
+ * is hidden. */
+.sc-pxw-reveal.is-pxw-on > :not(.sc-pxw-canvas) { opacity: 0; }
+.sc-pxw-reveal.is-pxw-on.is-pxw-shown > :not(.sc-pxw-canvas) { opacity: 1; }
+.sc-pxw-reveal.is-pxw-fade > :not(.sc-pxw-canvas) { transition: opacity .6s ease; }
+.sc-pxw-reveal .sc-pxw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; display: block; pointer-events: none; }

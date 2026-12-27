@@ -239,6 +239,40 @@ add_filter( 'sc_animation_fields', function ( $fields ) {
 		),
 	);
 
+	// Pixel Wipe (13j) — a wave of solid squares sweeps across the element, covering it, then the
+	// squares shrink away and leave the content in place. Canvas 2D, drawn once per frame while running.
+	$choices_tiles['pixel_wipe'] = $tile( 'pixel_wipe', __( 'Pixel Wipe', 'fw' ) );
+	$reveal['pixel_wipe']        = array(
+		'group_scroll_reveal_pixel_wipe' => array(
+			'type'    => 'group',
+			'options' => array(
+				'size'      => array( 'type' => 'slider', 'label' => __( 'Square size (px)', 'fw' ), 'desc' => __( 'Size of each square in the wave.', 'fw' ), 'value' => 28, 'properties' => array( 'min' => 8, 'max' => 120, 'step' => 2 ) ),
+				'colour'    => array( 'type' => 'rgba-color-picker', 'label' => __( 'Square colour', 'fw' ), 'desc' => __( 'Leave empty to use the element\'s text colour.', 'fw' ), 'value' => '' ),
+				'direction' => array(
+					'type'    => 'select',
+					'label'   => __( 'Direction', 'fw' ),
+					'value'   => 'left',
+					'choices' => array(
+						'left'  => __( 'Left to right', 'fw' ),
+						'right' => __( 'Right to left', 'fw' ),
+						'up'    => __( 'Bottom to top', 'fw' ),
+						'down'  => __( 'Top to bottom', 'fw' ),
+					),
+				),
+				'ragged'    => array( 'type' => 'slider', 'label' => __( 'Ragged edge (%)', 'fw' ), 'desc' => __( '0 = a straight front; higher = a looser, scattered front.', 'fw' ), 'value' => 50, 'properties' => array( 'min' => 0, 'max' => 100, 'step' => 5 ) ),
+				'duration'  => array( 'type' => 'slider', 'label' => __( 'Duration (s)', 'fw' ), 'desc' => __( 'Time for the whole wipe, in and out.', 'fw' ), 'value' => 1.2, 'properties' => array( 'min' => 0.3, 'max' => 4, 'step' => 0.1 ) ),
+				'replay'    => array(
+					'type'         => 'switch',
+					'label'        => __( 'Replay on scroll', 'fw' ),
+					'desc'         => __( 'Run the wipe again every time the element comes back into view.', 'fw' ),
+					'value'        => 'no',
+					'left-choice'  => array( 'value' => 'no',  'label' => __( 'Off', 'fw' ) ),
+					'right-choice' => array( 'value' => 'yes', 'label' => __( 'On', 'fw' ) ),
+				),
+			),
+		),
+	);
+
 	// Alphabetize picker tiles by label (None/Off first, Custom last) for easier scanning.
 	uksort( $choices_tiles, function ( $a, $b ) use ( $choices_tiles ) {
 		$rank = function ( $k ) { if ( $k === 'none' || $k === 'off' ) { return 0; } return 1; };

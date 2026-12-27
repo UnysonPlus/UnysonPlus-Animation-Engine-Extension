@@ -60,6 +60,7 @@ if ( ! function_exists( 'upw_scrollytelling_styles' ) ) :
 			'horizontal_track' => __( 'Horizontal Track', 'fw' ),
 			'liquid'           => __( 'Liquid (WebGL)', 'fw' ),
 			'mist'             => __( 'Mist (WebGL)', 'fw' ),
+			'pixel_wipe'       => __( 'Pixel Wipe', 'fw' ),
 		);
 	}
 endif;
@@ -67,7 +68,7 @@ endif;
 if ( ! function_exists( 'upw_scrollytelling_directional' ) ) :
 	/** Styles that expose a Direction sub-option (up / down / left / right). */
 	function upw_scrollytelling_directional() {
-		return array( 'slide', 'push', 'cover', 'clip_wipe', 'curtain' );
+		return array( 'slide', 'push', 'cover', 'clip_wipe', 'curtain', 'pixel_wipe' );
 	}
 endif;
 

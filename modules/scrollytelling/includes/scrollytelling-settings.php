@@ -232,11 +232,23 @@ if ( ! function_exists( 'sc_get_scrollytelling_fields' ) ) :
 			'mist_duration'       => $slider( __( 'How long the change takes (s)', 'fw' ), 1.7, 0.6, 3, 0.1, __( 'It plays when the scene changes, at its own pace, not with the scroll.', 'fw' ) ),
 		), $opts );
 
+		// Pixel Wipe: a wave of squares covers the picture, the next scene comes in underneath, the squares clear.
+		$opts_pxw = array_merge( array(
+			'pxw_size'   => $slider( __( 'Square size (px)', 'fw' ), 32, 8, 120, 2 ),
+			'pxw_colour' => array(
+				'type'  => 'rgba-color-picker',
+				'label' => __( 'Square colour', 'fw' ),
+				'desc'  => __( 'Empty = the text colour.', 'fw' ),
+				'value' => '',
+			),
+			'pxw_ragged' => $slider( __( 'Ragged edge (%)', 'fw' ), 50, 0, 100, 5, __( '0 = a straight front; higher = a looser, scattered front.', 'fw' ) ),
+		), $opts_dir );
+
 		$tiles   = array(  );
 		$choices = array();
 		foreach ( upw_scrollytelling_styles() as $key => $label ) {
 			$tiles[ $key ]   = $tile( $key, $label );
-			$group           = in_array( $key, $directional, true ) ? $opts_dir : ( 'mist' === $key ? $opts_mist : $opts );
+			$group           = 'pixel_wipe' === $key ? $opts_pxw : ( in_array( $key, $directional, true ) ? $opts_dir : ( 'mist' === $key ? $opts_mist : $opts ) );
 			$choices[ $key ] = array( 'group_scrollytelling_' . $key => array( 'type' => 'group', 'options' => $group ) );
 		}
 

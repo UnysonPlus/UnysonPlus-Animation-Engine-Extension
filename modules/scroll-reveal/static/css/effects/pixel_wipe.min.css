@@ -1,0 +1,1 @@
+.sc-pxw-reveal.is-pxw-on>:not(.sc-pxw-canvas){opacity:0}.sc-pxw-reveal.is-pxw-on.is-pxw-shown>:not(.sc-pxw-canvas){opacity:1}.sc-pxw-reveal.is-pxw-fade>:not(.sc-pxw-canvas){transition:opacity .6s ease}.sc-pxw-reveal .sc-pxw-canvas{display:block;height:100%;inset:0;pointer-events:none;position:absolute;width:100%;z-index:5}

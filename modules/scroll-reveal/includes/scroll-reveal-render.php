@@ -23,7 +23,7 @@ $upw_sr_clip_modes = array(
 	'blinds', 'bars',                          // strip reveals (mask-image)
 );
 $upw_sr_mask_modes = array( 'scan', 'cloud', 'soft' ); // 12f edge reveals, drawn by the shared runtime
-$upw_sr_all_modes  = array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve', 'pointer' ), $upw_sr_mask_modes );
+$upw_sr_all_modes  = array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve', 'pixel_wipe', 'pointer' ), $upw_sr_mask_modes );
 
 if ( ! function_exists( 'upw_sr_num' ) ) :
 	/** A trimmed decimal for a data attribute (0.70 → "0.7"). */
@@ -83,6 +83,35 @@ add_filter( 'sc_build_wrapper_attr', function ( $attr, $atts ) use ( $upw_sr_cli
 
 		if ( function_exists( 'upw_anim_use_asset' ) ) {
 			upw_anim_use_asset( 'scroll-reveal', 'dissolve' );
+		}
+		return $attr;
+	}
+
+	// ---- Pixel Wipe (13j: a wave of squares covers the element, then clears off it). ----
+	if ( 'pixel_wipe' === $mode ) {
+		$o = ( isset( $cr['pixel_wipe'] ) && is_array( $cr['pixel_wipe'] ) ) ? $cr['pixel_wipe'] : array();
+
+		$cls           = isset( $attr['class'] ) ? trim( (string) $attr['class'] ) : '';
+		$attr['class'] = esc_attr( trim( $cls . ' sc-pxw-reveal' ) );
+
+		$dir = isset( $o['direction'] ) ? (string) $o['direction'] : 'left';
+		if ( ! in_array( $dir, array( 'left', 'right', 'up', 'down' ), true ) ) {
+			$dir = 'left';
+		}
+		$attr['data-pxw-size'] = esc_attr( max( 8, min( 120, (int) ( $o['size'] ?? 28 ) ) ) );
+		$attr['data-pxw-dir']  = esc_attr( $dir );
+		$attr['data-pxw-rag']  = esc_attr( max( 0, min( 100, (int) ( $o['ragged'] ?? 50 ) ) ) );
+		$attr['data-pxw-dur']  = esc_attr( max( 0.3, min( 4, round( (float) ( $o['duration'] ?? 1.2 ), 2 ) ) ) );
+		$col = isset( $o['colour'] ) ? trim( (string) $o['colour'] ) : '';
+		if ( $col !== '' && preg_match( '/^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\))$/i', $col ) ) {
+			$attr['data-pxw-colour'] = esc_attr( $col );
+		}
+		if ( isset( $o['replay'] ) && $o['replay'] === 'yes' ) {
+			$attr['data-pxw-replay'] = '1';
+		}
+
+		if ( function_exists( 'upw_anim_use_asset' ) ) {
+			upw_anim_use_asset( 'scroll-reveal', 'pixel_wipe' );
 		}
 		return $attr;
 	}
@@ -214,7 +243,7 @@ if ( function_exists( 'upw_anim_register_assets' ) ) {
 			// Directions have no JS partial (the loader only enqueues a per-style file that EXISTS);
 			// 'pixelate' DOES have static/js/effects/pixelate.js, so it loads only when used.
 			// Every clip/mask mode needs the shared clip runtime; pixelate & dissolve ship their own JS.
-			'js_styles' => array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve', 'pointer' ), $upw_sr_mask_modes ),
+			'js_styles' => array_merge( $upw_sr_clip_modes, array( 'pixelate', 'dissolve', 'pixel_wipe', 'pointer' ), $upw_sr_mask_modes ),
 			'js_cfg'    => function () {
 				$cfg = array(
 					'reducedMotion' => ( ! function_exists( 'upw_anim_engine_setting' ) || upw_anim_engine_setting( 'respect_reduced_motion', 'yes' ) !== 'no' ),

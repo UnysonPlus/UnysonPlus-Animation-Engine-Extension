@@ -1,0 +1,3 @@
+/* Scrollytelling: Pixel Wipe — the scenes change at once; the wave of squares on .upw-story-pxw hides the change. */
+.upw-story[data-story-style="pixel_wipe"] .upw-story-layer { transition: none; }
+.upw-story[data-story-style="pixel_wipe"] .upw-story-pxw { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 20; display: block; pointer-events: none; }
