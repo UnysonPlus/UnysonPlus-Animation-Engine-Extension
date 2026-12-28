@@ -1,3 +1,5 @@
 /* Animation Engine — Text Effects base (the split-piece / line spans). */
 .upw-text-piece { display: inline-block; }
+/* Pieces are inline-blocks, which do not carry a parent link's underline: take it over. */
+.upw-text-piece, .upw-text-piece .upw-text-inner { text-decoration: inherit; }
 .upw-text-line { display: block; }
