@@ -58,6 +58,9 @@
 			flyLogo();
 			el.classList.add('is-done');
 			document.documentElement.classList.remove('upw-pl-lock');
+			// Tell the page the preloader has ended, so elements with an entrance (Light Sweep) can start it now.
+			window.upwPreloaderEnded = true;
+			try { document.dispatchEvent(new CustomEvent('upw:preloader-done')); } catch (e) {}
 			setTimeout(function () { if (el.parentNode) { el.parentNode.removeChild(el); } }, fadeMs + 140);
 		}, wait);
 	}
