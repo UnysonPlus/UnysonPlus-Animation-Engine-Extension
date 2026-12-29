@@ -48,6 +48,7 @@
 
 	el.classList.add('upw-story--boot', 'upw-story--stage');
 	document.documentElement.classList.add('upw-fullbleed');
+	document.documentElement.style.setProperty('--upw-sbw', Math.max(0, window.innerWidth - document.documentElement.clientWidth) + 'px'); // a first reading; the core keeps it current
 	el.style.setProperty('--story-top', (parseFloat(el.getAttribute('data-story-top')) || 0) + 'px');
 	el.style.setProperty('--story-h', num('data-story-h', 100) + 'vh');
 	el.style.setProperty('--story-trans', num('data-story-trans', 0.6) + 's');

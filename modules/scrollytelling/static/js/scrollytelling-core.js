@@ -266,6 +266,17 @@
 		// Clip the scrollbar-gutter overshoot of the 100vw full-bleed stage at the root (see base.css
 		// `html.upw-fullbleed`) — kills the stray horizontal scrollbar without breaking the sticky pin.
 		document.documentElement.classList.add('upw-fullbleed');
+		// The stage is 100vw wide; take a classic scrollbar off it (--upw-sbw), measured now and whenever the root's width changes.
+		if (!window.__upwSbw) {
+			window.__upwSbw = function () {
+				var h = document.documentElement, w = Math.max(0, window.innerWidth - h.clientWidth);
+				h.style.setProperty('--upw-sbw', w + 'px');
+			};
+			window.__upwSbw();
+			// A scrollbar that appears or goes (the page grows) fires no resize: watch the root's box too.
+			if ('ResizeObserver' in window) { new ResizeObserver(window.__upwSbw).observe(document.documentElement); }
+			window.addEventListener('resize', window.__upwSbw, { passive: true });
+		}
 		el.style.setProperty('--story-top', (parseFloat(el.getAttribute('data-story-top')) || 0) + 'px');
 		el.style.setProperty('--story-h', (parseFloat(el.getAttribute('data-story-h')) || 100) + 'vh');
 		el.style.setProperty('--story-trans', (parseFloat(el.getAttribute('data-story-trans')) || 0.6) + 's');

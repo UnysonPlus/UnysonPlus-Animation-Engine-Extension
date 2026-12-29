@@ -137,6 +137,10 @@ html.upw-fullbleed { overflow-x: clip; }
 	 * and the stage still fills the content area exactly (no left/right gaps). */
 	width: 100vw;
 	margin-left: calc(50% - 50vw);
+	/* 100vw counts a classic scrollbar, and `clip` on the root acts as `hidden` there, which still lets
+	 * the page be scrolled sideways by the overshoot. The JS measures the bar into --upw-sbw. */
+	width: calc(100vw - var(--upw-sbw, 0px));
+	margin-left: calc(50% - 50vw + var(--upw-sbw, 0px) / 2);
 }
 .upw-story--stage .upw-story-backdrop {
 	position: absolute;
