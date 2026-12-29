@@ -1,10 +1,17 @@
-/* Scrollytelling: Dissolve — new media fades in through a dotted (halftone) mask. */
+/* Scrollytelling: Dissolve — new media fades in through a dotted (halftone) mask whose dots grow until they merge,
+   so the shown picture ends plain; the outgoing one shrinks back to dots. Where --upw-dot cannot be animated
+   (no @property), the shown picture is plain at once and only fades. */
+@property --upw-dot { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 .upw-story[data-story-style="dissolve"] .upw-story-layer {
+	--upw-dot: 0%;
 	opacity: 0;
-	-webkit-mask-image: radial-gradient(circle, #000 55%, transparent 60%);
-	mask-image: radial-gradient(circle, #000 55%, transparent 60%);
+	-webkit-mask-image: radial-gradient(circle, #000 var(--upw-dot), transparent calc(var(--upw-dot) + 6%));
+	mask-image: radial-gradient(circle, #000 var(--upw-dot), transparent calc(var(--upw-dot) + 6%));
 	-webkit-mask-size: 16px 16px; mask-size: 16px 16px;
 	-webkit-mask-repeat: repeat; mask-repeat: repeat;
-	transition: opacity var(--story-trans, 0.6s) ease;
+	transition: opacity var(--story-trans, 0.6s) ease, --upw-dot calc(var(--story-trans, 0.6s) * 1.6) ease-in-out;
 }
-.upw-story[data-story-style="dissolve"] .upw-story-layer.is-active { opacity: 1; }
+.upw-story[data-story-style="dissolve"] .upw-story-layer.is-active { opacity: 1; --upw-dot: 100%; }
+@media (prefers-reduced-motion: reduce) {
+	.upw-story[data-story-style="dissolve"] .upw-story-layer { transition: opacity var(--story-trans, 0.6s) ease; }
+}
