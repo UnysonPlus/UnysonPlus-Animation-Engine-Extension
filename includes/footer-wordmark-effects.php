@@ -5,8 +5,10 @@
 /**
  * Footer Watermark Text — Animation Engine motion effects.
  *
- * Adds four motion effects to the parent theme's Footer → Layout → Watermark Text seam
- * (unysonplus-theme 2.6.55+): Image Fill, Marquee, Parallax and a cursor-follow Sheen. They plug into
+ * Adds seven motion effects to the parent theme's Footer → Layout → Watermark Text seam
+ * (unysonplus-theme 2.6.55+): Image Fill, Marquee, Parallax, a cursor-follow Sheen, Ripple Up
+ * (letter by letter), Split from the Middle and Write On. Their runtime is
+ * static/footer-wordmark/footer-wordmark-fx.css + .js. They plug into
  * the theme through its documented filters/action — the theme keeps None/Reveal natively, and these
  * appear only when the Animation Engine is active:
  *
@@ -23,7 +25,7 @@ if ( ! function_exists( 'upw_fwm_fx_ids' ) ) :
 
 	/** The effect ids this extension owns. */
 	function upw_fwm_fx_ids() {
-		return array( 'image_fill', 'marquee', 'parallax', 'sheen' );
+		return array( 'image_fill', 'marquee', 'parallax', 'sheen', 'ripple', 'split', 'write_on' );
 	}
 
 	// 1. Effect choices in the Effect select (merged after the theme's None / Reveal).
@@ -35,6 +37,9 @@ if ( ! function_exists( 'upw_fwm_fx_ids' ) ) :
 				'marquee'    => __( 'Marquee', 'fw' ),
 				'parallax'   => __( 'Parallax', 'fw' ),
 				'sheen'      => __( 'Sheen (cursor light)', 'fw' ),
+				'ripple'     => __( 'Ripple Up (letter by letter)', 'fw' ),
+				'split'      => __( 'Split from the Middle', 'fw' ),
+				'write_on'   => __( 'Write On (drawn like a pen)', 'fw' ),
 			)
 		);
 	} );
@@ -109,6 +114,41 @@ if ( ! function_exists( 'upw_fwm_fx_ids' ) ) :
 				'properties' => array( 'min' => 40, 'max' => 500, 'step' => 10 ),
 			),
 		);
+		$opts['ripple'] = array(
+			'fwm_rip_stagger' => array(
+				'type'       => 'slider',
+				'label'      => __( 'Gap between letters (ms)', 'fw' ),
+				'value'      => 45,
+				'properties' => array( 'min' => 10, 'max' => 200, 'step' => 5 ),
+			),
+			'fwm_rip_from'    => array(
+				'type'    => 'select',
+				'label'   => __( 'Starts from', 'fw' ),
+				'value'   => 'start',
+				'choices' => array(
+					'start'  => __( 'The first letter', 'fw' ),
+					'center' => __( 'The middle', 'fw' ),
+					'end'    => __( 'The last letter', 'fw' ),
+				),
+			),
+		);
+		$opts['split'] = array(
+			'fwm_split_dur' => array(
+				'type'       => 'slider',
+				'label'      => __( 'Duration (s)', 'fw' ),
+				'value'      => 1.4,
+				'properties' => array( 'min' => 0.4, 'max' => 4, 'step' => 0.1 ),
+			),
+		);
+		$opts['write_on'] = array(
+			'fwm_write_dur' => array(
+				'type'       => 'slider',
+				'label'      => __( 'Duration (s)', 'fw' ),
+				'value'      => 2.4,
+				'properties' => array( 'min' => 0.6, 'max' => 8, 'step' => 0.2 ),
+				'desc'       => __( 'With an SVG logo as the wordmark, its lines are drawn and then filled. With text, the words are written left to right as an outline that then fills in.', 'fw' ),
+			),
+		);
 		return $opts;
 	} );
 
@@ -136,6 +176,12 @@ if ( ! function_exists( 'upw_fwm_fx_ids' ) ) :
 				return array( 'strength' => $num( 'fwm_plx_strength', 40 ) );
 			case 'sheen':
 				return array( 'color' => $str( 'fwm_sheen_color', '#ffffff' ), 'size' => $num( 'fwm_sheen_size', 160 ) );
+			case 'ripple':
+				return array( 'stagger' => $num( 'fwm_rip_stagger', 45 ), 'from' => $str( 'fwm_rip_from', 'start' ) );
+			case 'split':
+				return array( 'dur' => $num( 'fwm_split_dur', 1.4 ) );
+			case 'write_on':
+				return array( 'dur' => $num( 'fwm_write_dur', 2.4 ) );
 		}
 		return array();
 	}

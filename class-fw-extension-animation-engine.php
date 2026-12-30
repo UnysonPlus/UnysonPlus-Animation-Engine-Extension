@@ -55,6 +55,10 @@ class FW_Extension_Animation_Engine extends FW_Extension {
 
 		// Product Builder: signs its prices and puts finished builds in the WooCommerce cart.
 		require_once dirname( __FILE__ ) . '/includes/product-builder-cart.php';
+
+		// Footer Watermark Text effects (Image Fill, Marquee, Parallax, Sheen, Ripple Up, Split, Write On)
+		// for the parent theme's Watermark Text Effect picker.
+		require_once dirname( __FILE__ ) . '/includes/footer-wordmark-effects.php';
 		// Effects Library (12j): the curated, ready-made effects opened from the page builder's toolbar.
 		if ( is_admin() ) { require_once dirname( __FILE__ ) . '/includes/effects-library.php'; }
 

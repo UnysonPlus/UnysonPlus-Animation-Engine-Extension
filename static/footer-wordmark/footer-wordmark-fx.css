@@ -1,0 +1,108 @@
+/* Footer Watermark Text — Animation Engine effects (loaded only on pages whose wordmark uses one).
+   The runtime (footer-wordmark-fx.js) adds the fwm-* classes and variables; every motion is off for
+   visitors who ask for reduced motion. The wordmark's own look (.footer-wordmark--{style}) is set by
+   the theme; these rules only add the effect. */
+
+/* Image Fill — a picture painted inside the letters (text wordmarks). */
+.fwm-fill .footer-wordmark__text {
+	background-image: var(--fwm-fill-img);
+	background-size: cover;
+	background-position: 50% 50%;
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	-webkit-text-stroke: 0;
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+.fwm-fill--pan .footer-wordmark__text { background-size: 140% auto; animation: fwm-pan-h var(--fwm-pan-dur, 20s) ease-in-out infinite alternate; }
+.fwm-fill--pan-vertical .footer-wordmark__text { background-size: auto 220%; animation-name: fwm-pan-v; }
+.fwm-fill--pan-diagonal .footer-wordmark__text { background-size: 160% auto; animation-name: fwm-pan-d; }
+@keyframes fwm-pan-h { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes fwm-pan-v { from { background-position: 50% 0%; } to { background-position: 50% 100%; } }
+@keyframes fwm-pan-d { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+
+/* Marquee — the wordmark scrolls sideways without end (two copies on one track). */
+.fwm-mq { overflow-x: clip; overflow-y: visible; text-align: left; } /* clip sideways only: an Accent picture sits above */
+.fwm-mq-track { display: inline-flex; white-space: nowrap; will-change: transform; animation: fwm-mq var(--fwm-mq-dur, 30s) linear infinite; }
+.fwm-mq--right .fwm-mq-track { animation-direction: reverse; }
+.fwm-mq-track > * { flex: none; padding-right: .35em; }
+.fwm-mq-track > .footer-wordmark__img { width: auto; height: var(--fwm-mq-h, 20vw); max-width: none; padding-right: 4vw; }
+@keyframes fwm-mq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* Parallax — the runtime moves the letters by --fwm-plx. */
+.fwm-plx .footer-wordmark__text,
+.fwm-plx .footer-wordmark__img { transform: translate3d(0, var(--fwm-plx, 0px), 0); will-change: transform; }
+
+/* Sheen — a soft light that follows the cursor across the letters. The letters are painted at the
+   wordmark's opacity through color-mix, so the light itself can shine at full strength. */
+.fwm-sheen .footer-wordmark__text {
+	opacity: 1;
+	--fwm-tint: color-mix(in srgb, var(--fwm-color) calc(var(--fwm-opacity, .1) * 100%), transparent);
+	background-image:
+		radial-gradient(circle var(--fwm-sheen-size, 160px) at var(--fwm-sx, -999px) var(--fwm-sy, -999px), var(--fwm-sheen-color, #fff), transparent 70%),
+		linear-gradient(var(--fwm-tint), var(--fwm-tint));
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+}
+.fwm-sheen.footer-wordmark--fade .footer-wordmark__text {
+	background-image:
+		radial-gradient(circle var(--fwm-sheen-size, 160px) at var(--fwm-sx, -999px) var(--fwm-sy, -999px), var(--fwm-sheen-color, #fff), transparent 70%),
+		linear-gradient(180deg, var(--fwm-tint) 0%, var(--fwm-tint) 20%, transparent 92%);
+}
+.fwm-sheen.footer-wordmark--outline .footer-wordmark__text,
+.fwm-sheen.footer-wordmark--outline-fade .footer-wordmark__text {
+	background-image: radial-gradient(circle var(--fwm-sheen-size, 160px) at var(--fwm-sx, -999px) var(--fwm-sy, -999px), var(--fwm-sheen-color, #fff), transparent 70%);
+	-webkit-text-stroke-color: var(--fwm-tint);
+}
+
+/* Ripple Up — each letter rises into place after the one before it. */
+.fwm-ch { display: inline-block; white-space: pre; }
+.fwm-rip .fwm-ch {
+	transform: translateY(0.6em);
+	opacity: 0;
+	transition: transform .9s cubic-bezier(.16, 1, .3, 1), opacity .6s ease;
+	transition-delay: calc(var(--fwm-i, 0) * var(--fwm-rip-stagger, 45ms));
+}
+.fwm-rip.is-in .fwm-ch { transform: none; opacity: 1; }
+/* The fade and gradient looks paint through background-clip: each letter carries the paint itself. */
+.fwm-rip.footer-wordmark--fade .footer-wordmark__text,
+.fwm-rip.footer-wordmark--gradient .footer-wordmark__text { background-image: none; }
+.fwm-rip.footer-wordmark--fade .fwm-ch,
+.fwm-rip.footer-wordmark--gradient .fwm-ch { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.fwm-rip.footer-wordmark--fade .fwm-ch { background-image: linear-gradient(180deg, var(--fwm-color) 0%, var(--fwm-color) 20%, transparent 92%); }
+.fwm-rip.footer-wordmark--gradient .fwm-ch { background-image: linear-gradient(var(--fwm-angle, 90deg), var(--fwm-color), var(--fwm-color-2, transparent)); }
+
+/* Split from the Middle — the name opens outwards from its centre. */
+.fwm-split .footer-wordmark__text,
+.fwm-split .footer-wordmark__img {
+	clip-path: inset(0 50% 0 50%);
+	transform: scaleX(.7);
+	transition: clip-path var(--fwm-split-dur, 1.4s) cubic-bezier(.65, 0, .35, 1), transform var(--fwm-split-dur, 1.4s) cubic-bezier(.16, 1, .3, 1);
+}
+.fwm-split.is-in .footer-wordmark__text,
+.fwm-split.is-in .footer-wordmark__img { clip-path: inset(-10% -2% -10% -2%); transform: none; }
+
+/* Write On — text is written left to right as an outline that then fills in; an inline SVG logo has
+   its lines drawn (the runtime animates the stroke) and then filled. */
+@property --fwm-w { syntax: '<number>'; inherits: true; initial-value: 1; }
+.fwm-write { --fwm-w: 0; }
+.fwm-write.fwm-writing { --fwm-w: 1; transition: --fwm-w var(--fwm-write-dur, 2.4s) cubic-bezier(.45, .05, .55, .95); }
+.fwm-write .footer-wordmark__text {
+	-webkit-mask-image: linear-gradient(90deg, #000 calc(var(--fwm-w) * 104% - 4%), transparent calc(var(--fwm-w) * 104%));
+	mask-image: linear-gradient(90deg, #000 calc(var(--fwm-w) * 104% - 4%), transparent calc(var(--fwm-w) * 104%));
+}
+.fwm-write:not(.fwm-filled) .footer-wordmark__text { -webkit-text-stroke: max(1px, var(--fwm-stroke, 1px)) var(--fwm-color); }
+.fwm-write:not(.fwm-filled):not(.footer-wordmark--outline):not(.footer-wordmark--outline-fade) .footer-wordmark__text { -webkit-text-fill-color: transparent; }
+.fwm-write.fwm-done .footer-wordmark__text { -webkit-mask-image: none; mask-image: none; }
+.fwm-write.fwm-done.footer-wordmark--outline-fade .footer-wordmark__text { -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent 92%); mask-image: linear-gradient(180deg, #000 20%, transparent 92%); }
+.fwm-write-svg path, .fwm-write-svg circle, .fwm-write-svg rect, .fwm-write-svg ellipse, .fwm-write-svg polygon, .fwm-write-svg polyline, .fwm-write-svg line { vector-effect: non-scaling-stroke; }
+
+@media (prefers-reduced-motion: reduce) {
+	.fwm-fill--pan .footer-wordmark__text,
+	.fwm-mq-track { animation: none !important; }
+	.fwm-rip .fwm-ch,
+	.fwm-split .footer-wordmark__text, .fwm-split .footer-wordmark__img { transform: none !important; opacity: 1 !important; clip-path: none !important; transition: none !important; }
+	.fwm-write .footer-wordmark__text { -webkit-mask-image: none !important; mask-image: none !important; }
+}
